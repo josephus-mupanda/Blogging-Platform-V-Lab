@@ -107,7 +107,7 @@ If the PostgreSQL part fails, the transaction is rolled back and MongoDB is neve
 
 ## Caching
 
-`@EnableCaching` on `BloggingPlatformIVApplication` turns caching on. `spring.cache.type=simple` keeps the values in memory.
+`@EnableCaching` on `BloggingPlatformVApplication` turns caching on. `spring.cache.type=simple` keeps the values in memory.
 
 | Cache | Filled by `@Cacheable` | Replaced by `@CachePut` | Emptied by `@CacheEvict` |
 |---|---|---|---|
@@ -123,7 +123,7 @@ If the PostgreSQL part fails, the transaction is rolled back and MongoDB is neve
 
 | Change | What is refreshed |
 |---|---|
-| Update a user | `users` entry replaced (`@CachePut`), whole `posts` cache cleared (`@CacheEvict`), and the name copied into the user's comments and reviews (MongoDB) updated. All three in [UserService.update](../src/main/java/com/example/Blogging_Platform_IV/service/UserService.java). |
+| Update a user | `users` entry replaced (`@CachePut`), whole `posts` cache cleared (`@CacheEvict`), and the name copied into the user's comments and reviews (MongoDB) updated. All three in [UserService.update](../src/main/java/com/example/Blogging_Platform_V/service/UserService.java). |
 | Rename or delete a tag | `tags` and `posts` caches cleared |
 | Update a post | `posts` entry replaced |
 | Delete a post | `posts` entry removed, plus its comments and reviews |

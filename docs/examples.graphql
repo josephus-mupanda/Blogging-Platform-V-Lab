@@ -1,5 +1,5 @@
 # =====================================================================
-#  Blogging Platform IV - GraphQL examples
+#  Blogging Platform V - GraphQL examples
 # =====================================================================
 #  1. Start the app:  .\mvnw.cmd spring-boot:run
 #  2. Log in to get a token. In a terminal or in Postman:

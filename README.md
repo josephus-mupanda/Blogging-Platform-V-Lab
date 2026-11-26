@@ -1,4 +1,4 @@
-# Blogging Platform IV
+# Blogging Platform V
 
 A Java 21 / Spring Boot 3.5 blogging backend (REST + GraphQL, PostgreSQL + MongoDB) that is now **secured with Spring Security**:
 
@@ -43,7 +43,7 @@ In plain words:
 ## 3. Project structure
 
 ```
-src/main/java/com/example/Blogging_Platform_IV
+src/main/java/com/example/Blogging_Platform_V
 ├── config        SecurityConfig (filter chains, BCrypt), CorsConfig, OpenApiConfig, GraphQlConfig,
 │                 ServiceMonitoring (AOP logging), AdminSeeder (creates the first ADMIN)
 ├── filter        JwtAuthenticationFilter (checks the token on every request)
@@ -64,7 +64,7 @@ src/main/java/com/example/Blogging_Platform_IV
 You need JDK 21, PostgreSQL and MongoDB running.
 
 ```powershell
-createdb -h localhost -p 5433 -U postgres blogging_platform_iv
+createdb -h localhost -p 5433 -U postgres blogging_platform_v
 .\mvnw.cmd spring-boot:run
 ```
 

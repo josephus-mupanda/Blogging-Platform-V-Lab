@@ -1,8 +1,8 @@
-# Review notes: Blogging Platform IV
+# Review notes: Blogging Platform V
 
 A revision guide for the lab review. For every requirement it says **what it means**, **where it is in the code** and **how to show it**. Read sections 2, 4 and 6 twice.
 
-Paths are inside `src/main/java/com/example/Blogging_Platform_IV/`.
+Paths are inside `src/main/java/com/example/Blogging_Platform_V/`.
 
 ---
 
@@ -12,7 +12,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_IV/`.
 2. Create the database once (new name, the users table changed):
    ```powershell
    $env:Path += ";C:\Program Files\PostgreSQL\18\bin"
-   createdb -h localhost -p 5433 -U postgres blogging_platform_iv
+   createdb -h localhost -p 5433 -U postgres blogging_platform_v
    ```
 3. Set the Google values, then start the app (Hibernate creates the tables, the admin is created):
    ```powershell
