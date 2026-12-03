@@ -52,7 +52,7 @@ JMeter in IntelliJ can open the same plan: **File > Open** `perf/blogging-platfo
 
 ## 4. VisualVM, for the screenshots
 
-1. Start the application, then start VisualVM and double-click `blogging-platform-v-0.0.1-SNAPSHOT.jar` in the left list.
+1. Start the application, then start VisualVM and double-click the line `org.springframework.boot.loader.launch.JarLauncher (pid ...)` in the left list. A Spring Boot jar is shown under the name of its launcher class, and the pid is the one of the `java` process of the application.
 2. **Monitor** tab: CPU, heap, classes and threads, live. Keep it visible during the test.
 3. **Sampler** tab > **CPU**: click it just before the load starts. After 20 seconds click **Stop**. The table of methods sorted by *Self time* shows the bottleneck.
 4. **Sampler** tab > **Memory**: shows which classes use the heap (a list of objects per class).
@@ -80,7 +80,7 @@ Then use **one script, in one terminal**: [perf/visualvm-demo.ps1](../perf/visua
 .\perf\visualvm-demo.ps1 -Version optimized -JMeterHome C:\path\to\apache-jmeter-5.6.3
 ```
 
-When the script says so: in VisualVM, double-click `blogging-platform-v-0.0.1-SNAPSHOT.jar` in the **Local** list, open the **Monitor** tab, come back to the terminal and press **Enter**. The load starts at once.
+When the script says so: in VisualVM, double-click `org.springframework.boot.loader.launch.JarLauncher (pid ...)` in the **Local** list (the script prints the pid), open the **Monitor** tab, come back to the terminal and press **Enter**. The load starts at once.
 
 **When to take what** (the script tells you with a beep). The plan tests one endpoint at a time, 30 seconds each: feed, search, post detail, comments of post 1, comments of other posts, **dashboard**, add comment (a few seconds), **trending**. The clock starts when you press Enter:
 

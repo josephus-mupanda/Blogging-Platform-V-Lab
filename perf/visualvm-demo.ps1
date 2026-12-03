@@ -73,7 +73,8 @@ try {
 
     # 3. VisualVM
     Say '== 3/4  VisualVM' Cyan
-    Say '  a) In VisualVM, in the list "Local" on the left, double-click  blogging-platform-v-0.0.1-SNAPSHOT.jar'
+    Say "  a) In VisualVM, in the list 'Local' on the left, double-click the line  org.springframework.boot.loader.launch.JarLauncher (pid $($app.Id))"
+    Say '     (a Spring Boot jar is shown under the name of its launcher class; the pid is the number above)'
     Say '  b) Open the tab "Monitor" and keep this window visible'
     if (-not $NoPause) { Read-Host '  c) Press Enter here when you are ready (the load starts at once)' | Out-Null }
 
