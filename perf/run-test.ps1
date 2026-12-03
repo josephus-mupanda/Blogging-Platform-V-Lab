@@ -15,6 +15,10 @@ param(
     [string]$JMeterHome = $env:JMETER_HOME,
     [int]$Users = 20,
     [int]$Duration = 30,
+    # perf/dashboard-only.jmx tests only the dashboard (used to compare thread pool sizes).
+    [string]$Plan = 'blogging-platform-perf.jmx',
+    # The jar to test. Default: the jar in target/.
+    [string]$Jar = '',
     [string[]]$AppArgs = @(),
     [string]$Heap = '-Xmx1g',
     # Folder with java, jcmd and jfr. Default: JAVA_HOME, or the folder of the java.exe found on the PATH.
@@ -36,9 +40,9 @@ mongosh --quiet $mongo (Join-Path $root 'db\seed-mongo.js') | Out-Null
 $before = [int](mongosh --quiet $mongo --eval 'db.comments.countDocuments({postId: 2})')
 
 # 2. Start the application. Debug logging is switched off, so the measurement is not about logging.
-$jar = Get-ChildItem (Join-Path $root 'target') -Filter 'blogging-platform-v-*.jar' | Select-Object -First 1
+$jarPath = if ($Jar) { $Jar } else { (Get-ChildItem (Join-Path $root 'target') -Filter 'blogging-platform-v-*.jar' | Select-Object -First 1).FullName }
 # Start-Process does not quote the arguments itself, and the project path contains spaces.
-$jvm = @('-Xms512m', $Heap, '-jar', ('"' + $jar.FullName + '"'),
+$jvm = @('-Xms512m', $Heap, '-jar', ('"' + $jarPath + '"'),
     '--logging.level.com.example.Blogging_Platform_V.config.ServiceMonitoring=INFO',
     '--logging.level.org.springframework.orm.jpa.JpaTransactionManager=INFO') + $AppArgs
 $app = Start-Process java -ArgumentList $jvm -PassThru -WindowStyle Hidden `
@@ -64,12 +68,12 @@ try {
     jcmd $app.Id JFR.start name=run settings=profile | Out-Null
     $jtl = Join-Path $out 'results.jtl'
     Remove-Item $jtl, (Join-Path $out 'dashboard') -Recurse -Force -ErrorAction SilentlyContinue
-    & (Join-Path $JMeterHome 'bin\jmeter.bat') -n -t (Join-Path $PSScriptRoot 'blogging-platform-perf.jmx') `
-        -l $jtl -e -o (Join-Path $out 'dashboard') "-Jusers=$Users" "-Jduration=$Duration" | Out-File (Join-Path $out 'jmeter.log')
+    & (Join-Path $JMeterHome 'bin\jmeter.bat') -n -t (Join-Path $PSScriptRoot $Plan) `
+        -l $jtl -e -o (Join-Path $out 'dashboard') "-Jusers=$Users" "-Jduration=$Duration" | Out-File (Join-Path $out 'jmeter.log') -Encoding utf8
 
     # 5. Memory and thread picture at the end (jcmd), then save the recording.
-    jcmd $app.Id GC.heap_info | Out-File (Join-Path $out 'heap-info.txt')
-    jcmd $app.Id Thread.print | Out-File (Join-Path $out 'thread-dump.txt')
+    jcmd $app.Id GC.heap_info | Out-File (Join-Path $out 'heap-info.txt') -Encoding utf8
+    jcmd $app.Id Thread.print | Out-File (Join-Path $out 'thread-dump.txt') -Encoding utf8
     # jcmd does not like spaces in a path, so the file is written to the temp folder first.
     $tmp = Join-Path $env:TEMP "perf-$Name.jfr"
     jcmd $app.Id JFR.dump name=run "filename=$tmp" | Out-Null
@@ -81,9 +85,12 @@ finally {
 
 # 6. No data loss: every thread of the write test added 25 comments to post 2.
 $after = [int](mongosh --quiet $mongo --eval 'db.comments.countDocuments({postId: 2})')
-$expected = $before + $Users * 25
-"Comments of post 2: before $before, after $after, expected $expected -> " + $(if ($after -eq $expected) { 'OK, nothing lost' } else { 'MISMATCH' }) |
-    Tee-Object (Join-Path $out 'data-check.txt')
+if ($Plan -eq 'blogging-platform-perf.jmx') {
+    $expected = $before + $Users * 25
+    $line = "Comments of post 2: before $before, after $after, expected $expected -> " + $(if ($after -eq $expected) { 'OK, nothing lost' } else { 'MISMATCH' })
+    $line | Out-File (Join-Path $out 'data-check.txt') -Encoding utf8
+    $line
+}
 
 # 7. Tables and charts.
 python (Join-Path $PSScriptRoot 'analyze.py') stats $jtl (Join-Path $out 'stats.json') | Out-File (Join-Path $out 'stats.md') -Encoding utf8

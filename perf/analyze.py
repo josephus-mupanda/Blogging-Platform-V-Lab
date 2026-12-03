@@ -5,6 +5,8 @@ Only the Python standard library is used. The jfr tool of the JDK must be on the
   python perf/analyze.py stats  <results.jtl>              <out/stats.json>
   python perf/analyze.py jfr    <recording.jfr> <results.jtl> <out/jfr.json>
   python perf/analyze.py charts <run-folder> [<run-folder> ...]      (each folder holds stats.json and jfr.json)
+  python perf/analyze.py merge  <out-folder> <run-folder> [<run-folder> ...]   (average of several runs -> stats.json)
+  python perf/analyze.py bars   <folder>                                         (charts of one run or of a merge)
   python perf/analyze.py compare <before-folder> <after-folder> <out-folder>
 """
 import csv
@@ -223,9 +225,9 @@ def line_chart(path, title, series, unit, bands, t0, t1, y_max=None):
     body = ""
     for i, (label, s, e) in enumerate(bands):
         body += "<rect x='%.1f' y='%d' width='%.1f' height='%d' fill='%s' opacity='0.10'/>" % (
-            x(s), t, max(x(e) - x(s), 1), h - t - b, COLORS[i % 2 * 3 + 0] if i % 2 == 0 else "#888")
-        body += "<text x='%.1f' y='%d' %s font-size='9' fill='#555' transform='rotate(-35 %.1f %d)'>%s</text>" % (
-            x(s) + 2, h - b + 14, FONT, x(s) + 2, h - b + 14, label[:2])
+            x(s), t, max(x(e) - x(s), 1), h - t - b, "#2563eb" if i % 2 == 0 else "#888")
+        body += "<text x='%.1f' y='%d' %s font-size='11' fill='#444' text-anchor='middle'>%s</text>" % (
+            (x(s) + x(e)) / 2, t + 14, FONT, label[:2])
     for k in range(5):
         v = y_max * k / 4
         body += "<line x1='%d' x2='%d' y1='%.1f' y2='%.1f' stroke='#ddd'/><text x='%d' y='%.1f' %s font-size='11' text-anchor='end' fill='#444'>%s</text>" % (
@@ -262,6 +264,39 @@ def charts(folder):
     print("charts written to", folder)
 
 
+def merge(out, folders):
+    """The mean of several runs of the same test. Samples and errors are added, the times are averaged."""
+    runs = [json.load(open(os.path.join(f, "stats.json"), encoding="utf-8")) for f in folders]
+    result = {}
+    for label in runs[0]:
+        rows = [r[label] for r in runs if label in r]
+        mean = lambda key: round(sum(x[key] for x in rows) / len(rows), 1)
+        result[label] = {
+            "samples": sum(x["samples"] for x in rows), "errors": sum(x["errors"] for x in rows),
+            "avg_ms": mean("avg_ms"), "median_ms": mean("median_ms"), "p90_ms": mean("p90_ms"),
+            "p95_ms": mean("p95_ms"), "p99_ms": mean("p99_ms"), "max_ms": max(x["max_ms"] for x in rows),
+            "throughput_rps": mean("throughput_rps"),
+            "avg_ms_runs": [x["avg_ms"] for x in rows], "throughput_runs": [x["throughput_rps"] for x in rows],
+            "start": rows[0]["start"], "end": rows[0]["end"],
+        }
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "stats.json"), "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1)
+    print_table(result)
+
+
+def bars(folder):
+    st = json.load(open(os.path.join(folder, "stats.json"), encoding="utf-8"))
+    labels = [k for k in st if not k.startswith("00")]
+    short = [k[3:] for k in labels]
+    bar_chart(os.path.join(folder, "latency.svg"), "Response time, 20 users (lower is better)", short,
+              [("Average", [st[k]["avg_ms"] for k in labels]), ("95th percentile", [st[k]["p95_ms"] for k in labels])],
+              "ms", log=True)
+    bar_chart(os.path.join(folder, "throughput.svg"), "Throughput, 20 users (higher is better)", short,
+              [("Requests per second", [st[k]["throughput_rps"] for k in labels])], "req/s", log=True)
+    print("bars written to", folder)
+
+
 def compare(before, after, out):
     """Before/after bar charts of the average latency and of the throughput."""
     b = json.load(open(os.path.join(before, "stats.json"), encoding="utf-8"))
@@ -294,6 +329,10 @@ if __name__ == "__main__":
     elif cmd == "charts":
         for folder in sys.argv[2:]:
             charts(folder)
+    elif cmd == "merge":
+        merge(sys.argv[2], sys.argv[3:])
+    elif cmd == "bars":
+        bars(sys.argv[2])
     elif cmd == "compare":
         compare(sys.argv[2], sys.argv[3], sys.argv[4])
     else:

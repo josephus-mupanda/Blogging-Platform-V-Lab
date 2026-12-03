@@ -1,0 +1,3 @@
+comments.countDocuments({}) : 25.3 ms per call
+comments.estimatedDocumentCount() : 1.4 ms per call
+reviews.countDocuments({})  : 5.5 ms per call

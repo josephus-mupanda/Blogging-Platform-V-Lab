@@ -1,0 +1,3 @@
+hot post 1 comments page: plan = SORT <- FETCH <- IXSCAN(postId), docsExamined=5000, keysExamined=5000, returned=10, time=35 ms
+normal post comments page: plan = SORT <- FETCH <- IXSCAN(postId), docsExamined=9, time=6 ms
+comments indexes: _id_, postId

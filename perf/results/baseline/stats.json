@@ -1,0 +1,191 @@
+{
+ "00 Login (setUp)": {
+  "samples": 2,
+  "errors": 0,
+  "avg_ms": 400.5,
+  "median_ms": 400.5,
+  "p90_ms": 400.5,
+  "p95_ms": 400.5,
+  "p99_ms": 400.5,
+  "max_ms": 409,
+  "throughput_rps": 2.5,
+  "avg_ms_runs": [
+   392.0,
+   409.0
+  ],
+  "throughput_runs": [
+   2.6,
+   2.4
+  ],
+  "start": 1796306733789,
+  "end": 1796306734181
+ },
+ "01 Feed (page of posts)": {
+  "samples": 6687,
+  "errors": 0,
+  "avg_ms": 162.9,
+  "median_ms": 33.0,
+  "p90_ms": 421.5,
+  "p95_ms": 855.0,
+  "p99_ms": 1766.0,
+  "max_ms": 6018,
+  "throughput_rps": 111.0,
+  "avg_ms_runs": [
+   152.0,
+   173.8
+  ],
+  "throughput_runs": [
+   118.8,
+   103.3
+  ],
+  "start": 1796306736320,
+  "end": 1796306766416
+ },
+ "02 Search (keyword)": {
+  "samples": 1005,
+  "errors": 0,
+  "avg_ms": 1113.3,
+  "median_ms": 1052.5,
+  "p90_ms": 1566.0,
+  "p95_ms": 1851.0,
+  "p99_ms": 2301.5,
+  "max_ms": 2945,
+  "throughput_rps": 16.4,
+  "avg_ms_runs": [
+   1110.2,
+   1116.5
+  ],
+  "throughput_runs": [
+   16.4,
+   16.3
+  ],
+  "start": 1796306766467,
+  "end": 1796306797221
+ },
+ "03 Post detail": {
+  "samples": 94022,
+  "errors": 0,
+  "avg_ms": 11.6,
+  "median_ms": 2.0,
+  "p90_ms": 21.0,
+  "p95_ms": 45.5,
+  "p99_ms": 169.0,
+  "max_ms": 2217,
+  "throughput_rps": 1567.8,
+  "avg_ms_runs": [
+   12.6,
+   10.7
+  ],
+  "throughput_runs": [
+   1433.8,
+   1701.8
+  ],
+  "start": 1796306797257,
+  "end": 1796306827247
+ },
+ "04 Comments (hot post 1)": {
+  "samples": 4566,
+  "errors": 0,
+  "avg_ms": 244.8,
+  "median_ms": 227.5,
+  "p90_ms": 338.0,
+  "p95_ms": 399.5,
+  "p99_ms": 510.5,
+  "max_ms": 796,
+  "throughput_rps": 75.8,
+  "avg_ms_runs": [
+   277.0,
+   212.7
+  ],
+  "throughput_runs": [
+   66.1,
+   85.4
+  ],
+  "start": 1796306827319,
+  "end": 1796306857402
+ },
+ "05 Comments (random post)": {
+  "samples": 28412,
+  "errors": 0,
+  "avg_ms": 38.8,
+  "median_ms": 33.5,
+  "p90_ms": 63.0,
+  "p95_ms": 78.5,
+  "p99_ms": 128.5,
+  "max_ms": 314,
+  "throughput_rps": 473.2,
+  "avg_ms_runs": [
+   39.4,
+   38.1
+  ],
+  "throughput_runs": [
+   465.2,
+   481.3
+  ],
+  "start": 1796306857427,
+  "end": 1796306887429
+ },
+ "06 Dashboard (analytics)": {
+  "samples": 3193,
+  "errors": 0,
+  "avg_ms": 349.9,
+  "median_ms": 354.5,
+  "p90_ms": 460.0,
+  "p95_ms": 509.0,
+  "p99_ms": 679.5,
+  "max_ms": 931,
+  "throughput_rps": 52.6,
+  "avg_ms_runs": [
+   324.7,
+   375.2
+  ],
+  "throughput_runs": [
+   56.4,
+   48.9
+  ],
+  "start": 1796306887433,
+  "end": 1796306917911
+ },
+ "07 Add comment (write)": {
+  "samples": 1000,
+  "errors": 0,
+  "avg_ms": 96.7,
+  "median_ms": 80.0,
+  "p90_ms": 190.0,
+  "p95_ms": 222.0,
+  "p99_ms": 315.5,
+  "max_ms": 1999,
+  "throughput_rps": 80.0,
+  "avg_ms_runs": [
+   174.5,
+   18.8
+  ],
+  "throughput_runs": [
+   58.0,
+   102.0
+  ],
+  "start": 1796306917989,
+  "end": 1796306926617
+ },
+ "08 Trending posts (analytics)": {
+  "samples": 46,
+  "errors": 13,
+  "avg_ms": 133897.0,
+  "median_ms": 179681.0,
+  "p90_ms": 182808.0,
+  "p95_ms": 183273.0,
+  "p99_ms": 184094.0,
+  "max_ms": 211069,
+  "throughput_rps": 0.2,
+  "avg_ms_runs": [
+   107982.2,
+   159811.9
+  ],
+  "throughput_runs": [
+   0.2,
+   0.1
+  ],
+  "start": 1796306926636,
+  "end": 1796307086488
+ }
+}
