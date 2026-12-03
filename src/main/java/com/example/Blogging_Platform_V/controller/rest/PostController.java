@@ -6,6 +6,7 @@ import static com.example.Blogging_Platform_V.controller.rest.ApiResponse.ok;
 import com.example.Blogging_Platform_V.dto.PostInput;
 import com.example.Blogging_Platform_V.entity.Post;
 import com.example.Blogging_Platform_V.service.PostService;
+import com.example.Blogging_Platform_V.service.ViewCounter;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
@@ -33,9 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/posts")
 public class PostController {
     private final PostService posts;
+    private final ViewCounter views;
 
-    public PostController(PostService posts) {
+    public PostController(PostService posts, ViewCounter views) {
         this.posts = posts;
+        this.views = views;
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'AUTHOR', 'READER')")
@@ -70,7 +73,9 @@ public class PostController {
     @GetMapping("/{id}")
     @Operation(summary = "Read one post", description = "Cached: the second read comes from the posts cache.")
     public ApiResponse<Post> get(@PathVariable Long id) {
-        return ok("Post found.", posts.get(id));
+        Post post = posts.get(id);
+        views.record(id);   // Lab 5: counted here, because a cached post never reaches the service method
+        return ok("Post found.", post);
     }
 
     @PreAuthorize("hasRole('ADMIN') or (hasRole('AUTHOR') and @ownership.isUser(#authorId, authentication.name))")

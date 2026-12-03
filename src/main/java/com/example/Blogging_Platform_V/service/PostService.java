@@ -12,6 +12,7 @@ import com.example.Blogging_Platform_V.repository.UserRepository;
 import java.util.List;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -37,7 +38,12 @@ public class PostService {
         this.reviews = reviews;
     }
 
-    /** One page of posts. With a keyword, only the posts that contain it (JPQL query). */
+    /**
+     * One page of posts. With a keyword, only the posts that contain it (JPQL query).
+     * Lab 5: cached in "feeds". The key is the keyword plus the page, size and sort, so every page and every
+     * search has its own entry. A change to a post, a tag or a user empties the whole "feeds" cache.
+     */
+    @Cacheable(value = "feeds", key = "'list:' + #keyword + ':' + #pageable")
     public Page<Post> list(String keyword, Pageable pageable) {
         if (keyword == null || keyword.isBlank()) {
             return posts.findAll(pageable);
@@ -62,6 +68,7 @@ public class PostService {
     // Propagation REQUIRED (default): one transaction. The post is inserted, then its tags are added.
     // If a tag does not exist, everything is rolled back, including the post.
     @Transactional(propagation = Propagation.REQUIRED, rollbackFor = Exception.class)
+    @CacheEvict(value = "feeds", allEntries = true)
     public Post create(Long authorId, String title, String body, List<Long> tagIds) {
         User author = users.findById(authorId).orElseThrow(() -> BlogException.notFound("Author"));
         Post post = posts.save(new Post(author, title, body));
@@ -73,7 +80,8 @@ public class PostService {
     // @CachePut puts the updated post in the cache. saveAndFlush runs the UPDATE now, so a failure
     // happens before anything is cached.
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
-    @CachePut(value = "posts", key = "#id")
+    @Caching(put = @CachePut(value = "posts", key = "#id"),
+            evict = @CacheEvict(value = "feeds", allEntries = true))
     public Post update(Long id, String title, String body, List<Long> tagIds) {
         Post post = posts.findById(id).orElseThrow(() -> BlogException.notFound("Post"));
         post.setTitle(title);
@@ -85,7 +93,7 @@ public class PostService {
 
     // PostgreSQL first (flush runs the DELETE now), then the comments and reviews in MongoDB.
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = "posts", key = "#id")
+    @Caching(evict = {@CacheEvict(value = "posts", key = "#id"), @CacheEvict(value = "feeds", allEntries = true)})
     public void delete(Long id) {
         Post post = posts.findById(id).orElseThrow(() -> BlogException.notFound("Post"));
         posts.delete(post);

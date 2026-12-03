@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 
 /** Comments in MongoDB. MongoRepository extends CrudRepository, like the JPA repositories. */
 public interface CommentRepository extends MongoRepository<Comment, String> {
@@ -14,6 +15,10 @@ public interface CommentRepository extends MongoRepository<Comment, String> {
 
     /** All comments written by one user: used to update the copied author name. */
     List<Comment> findByAuthorId(long authorId);
+
+    /** Lab 5: every comment with only its postId filled in. The trending list only needs that field. */
+    @Query(value = "{}", fields = "{ 'postId': 1 }")
+    List<Comment> findAllPostIds();
 
     void deleteByPostId(long postId);
 

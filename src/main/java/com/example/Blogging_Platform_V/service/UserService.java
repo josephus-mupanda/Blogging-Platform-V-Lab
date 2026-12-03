@@ -79,7 +79,7 @@ public class UserService {
     // saveAndFlush runs the UPDATE first, so if it fails MongoDB is not touched.
     @Transactional(rollbackFor = Exception.class)
     @Caching(put = @CachePut(value = "users", key = "#id"),
-            evict = @CacheEvict(value = "posts", allEntries = true))
+            evict = @CacheEvict(value = {"posts", "feeds"}, allEntries = true))
     public User update(Long id, String email, String displayName) {
         User user = users.findById(id).orElseThrow(() -> BlogException.notFound("User"));
         user.setEmail(email);

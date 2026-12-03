@@ -37,7 +37,7 @@ public class TagService {
 
     /** Cached posts show tag names, so the "posts" cache is cleared too. */
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = {"tags", "posts"}, allEntries = true)
+    @CacheEvict(value = {"tags", "posts", "feeds"}, allEntries = true)
     public Tag update(Long id, String name) {
         Tag tag = get(id);
         tag.setName(name);
@@ -46,7 +46,7 @@ public class TagService {
 
     // Two statements, one transaction: remove the tag from the posts (native query), then delete it.
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = {"tags", "posts"}, allEntries = true)
+    @CacheEvict(value = {"tags", "posts", "feeds"}, allEntries = true)
     public void delete(Long id) {
         Tag tag = get(id);
         tags.removeTagFromPosts(id);
