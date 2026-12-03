@@ -59,6 +59,40 @@ JMeter in IntelliJ can open the same plan: **File > Open** `perf/blogging-platfo
 5. **Threads** tab: the threads of the pool (`http-nio-8080-exec-*`, `analytics-*`) and whether they work or wait.
 6. Take the screenshots into `docs/screenshots/`. The report lists which ones.
 
+### 4.1 Screenshots "before" and "after" when the application is already optimized
+
+The "before" version is the git tag `lab5-baseline`. Build it in a separate folder, so the current work is not touched:
+
+```powershell
+git worktree add ..\bp-baseline lab5-baseline
+cd ..\bp-baseline
+.\mvnw.cmd clean package -DskipTests          # creates target\blogging-platform-v-0.0.1-SNAPSHOT.jar
+cd ..\Blogging-Platform-V
+```
+
+Then run the same test twice, once per version, with VisualVM open. `run-test.ps1` starts the application itself; VisualVM sees it in the **Local** list as soon as it runs (it is `blogging-platform-v-0.0.1-SNAPSHOT.jar`).
+
+```powershell
+# BEFORE. The test database still has the index of the optimized version: remove it, to be like the baseline.
+mongosh mongodb://localhost:27017/blogging_platform_v_perf --eval "db.comments.dropIndex('postId_createdAt')"
+.\perf\run-test.ps1 -Name visualvm-baseline -JMeterHome C:\path\to\apache-jmeter-5.6.3 `
+    -Jar "C:\path\to\bp-baseline\target\blogging-platform-v-0.0.1-SNAPSHOT.jar"
+
+# AFTER (the current code: .\mvnw.cmd clean package first). The application creates the index again at startup.
+.\perf\run-test.ps1 -Name visualvm-optimized -JMeterHome C:\path\to\apache-jmeter-5.6.3
+```
+
+**When to take what.** The plan tests one endpoint at a time, 30 seconds each, in this order: feed, search, post detail, comments of post 1, comments of other posts, **dashboard**, add comment (a few seconds: 25 loops), **trending**. After the warm-up, JMeter starts and the CPU line in VisualVM jumps. From that moment:
+
+| Time after the CPU jump | What is running | Screenshot |
+|---|---|---|
+| 2:30 to 3:00 | dashboard | **Threads** tab (`http-nio-8080-exec-*`, and `analytics-*` in the optimized version); **Sampler > CPU** (click *CPU* at 2:35, *Stop* at 2:55) |
+| from about 3:10 | trending (the baseline needs 2 to 3 more minutes, the optimized version 30 seconds) | **Monitor** tab (the heap against the limit, CPU, threads); **Sampler > Memory** (the `Comment` objects in the baseline) |
+
+The first run of each version is only for the screenshots. The numbers in the reports come from the earlier runs, so do not replace them with these (VisualVM itself slows the application a little).
+
+Save the images as `docs/screenshots/visualvm-<monitor|sampler-cpu|sampler-memory|threads>-<baseline|optimized>.png`, then remove the extra folder: `git worktree remove ..\bp-baseline`.
+
 ## 5. How to read the results
 
 - **Average** hides the slow requests. Look at the **95th percentile** (95 requests of 100 were faster than this) and the **maximum**.

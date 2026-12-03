@@ -22,7 +22,7 @@ param(
     [string[]]$AppArgs = @(),
     [string]$Heap = '-Xmx1g',
     # Folder with java, jcmd and jfr. Default: JAVA_HOME, or the folder of the java.exe found on the PATH.
-    [string]$JdkBin = $(if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin' } else { 'C:\Program Files\Java\jdk-21in' })
+    [string]$JdkBin = $(if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin' } else { 'C:\Program Files\Java\jdk-21\bin' })
 )
 $ErrorActionPreference = 'Stop'
 $env:PATH = "$JdkBin;$env:PATH"   # so that jcmd and jfr are found

@@ -170,7 +170,7 @@ Not changed on purpose: the JWT check (it is a security feature, and only 7 % of
 
 ## 8. Screenshots of VisualVM (to add)
 
-The charts above come from Java Flight Recorder. VisualVM shows the same information live. It is a desktop program, so its screenshots have to be taken by hand. While the test runs (see [profiling-workflow.md](profiling-workflow.md), section 4), please save these four images in `docs/screenshots/`:
+The charts above come from Java Flight Recorder. VisualVM shows the same information live. It is a desktop program, so its screenshots have to be taken by hand. While the test runs (see [profiling-workflow.md](profiling-workflow.md), section 4), please save these four images in `docs/screenshots/` (the exact steps, for an application that is already optimized, are in [profiling-workflow.md](profiling-workflow.md), section 4.1):
 
 | File | What to capture |
 |---|---|
