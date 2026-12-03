@@ -45,7 +45,10 @@ $jarPath = if ($Jar) { $Jar } else { (Get-ChildItem (Join-Path $root 'target') -
 $jvm = @('-Xms512m', $Heap, '-jar', ('"' + $jarPath + '"'),
     '--logging.level.com.example.Blogging_Platform_V.config.ServiceMonitoring=INFO',
     '--logging.level.org.springframework.orm.jpa.JpaTransactionManager=INFO') + $AppArgs
-$app = Start-Process java -ArgumentList $jvm -PassThru -WindowStyle Hidden `
+# The real java.exe of the JDK: the "java" of the PATH can be a launcher that starts the real one as a child process,
+# and then Stop-Process would stop the launcher only.
+$javaExe = Join-Path $JdkBin 'java.exe'; if (-not (Test-Path $javaExe)) { $javaExe = 'java' }
+$app = Start-Process $javaExe -ArgumentList $jvm -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $out 'app.log') -RedirectStandardError (Join-Path $out 'app.err')
 try {
     for ($i = 0; $i -lt 90; $i++) {
@@ -81,6 +84,7 @@ try {
 }
 finally {
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+    Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
 }
 
 # 6. No data loss: every thread of the write test added 25 comments to post 2.

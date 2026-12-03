@@ -70,21 +70,21 @@ cd ..\bp-baseline
 cd ..\Blogging-Platform-V
 ```
 
-Then run the same test twice, once per version, with VisualVM open. `run-test.ps1` starts the application itself; VisualVM sees it in the **Local** list as soon as it runs (it is `blogging-platform-v-0.0.1-SNAPSHOT.jar`).
+Then use **one script, in one terminal**: [perf/visualvm-demo.ps1](../perf/visualvm-demo.ps1). It puts the test data back, starts the application, waits while you open VisualVM, runs the JMeter plan, **beeps and tells you which screenshot to take and when**, and stops the application.
 
 ```powershell
-# BEFORE. The test database still has the index of the optimized version: remove it, to be like the baseline.
-mongosh mongodb://localhost:27017/blogging_platform_v_perf --eval "db.comments.dropIndex('postId_createdAt')"
-.\perf\run-test.ps1 -Name visualvm-baseline -JMeterHome C:\path\to\apache-jmeter-5.6.3 `
-    -Jar "C:\path\to\bp-baseline\target\blogging-platform-v-0.0.1-SNAPSHOT.jar"
+# BEFORE (it also removes the MongoDB index of the optimized version, to be like the baseline)
+.\perf\visualvm-demo.ps1 -Version baseline  -JMeterHome C:\path\to\apache-jmeter-5.6.3 -Jar "C:\path\to\bp-baseline\target\blogging-platform-v-0.0.1-SNAPSHOT.jar"
 
-# AFTER (the current code: .\mvnw.cmd clean package first). The application creates the index again at startup.
-.\perf\run-test.ps1 -Name visualvm-optimized -JMeterHome C:\path\to\apache-jmeter-5.6.3
+# AFTER (the current code: .\mvnw.cmd clean package first)
+.\perf\visualvm-demo.ps1 -Version optimized -JMeterHome C:\path\to\apache-jmeter-5.6.3
 ```
 
-**When to take what.** The plan tests one endpoint at a time, 30 seconds each, in this order: feed, search, post detail, comments of post 1, comments of other posts, **dashboard**, add comment (a few seconds: 25 loops), **trending**. After the warm-up, JMeter starts and the CPU line in VisualVM jumps. From that moment:
+When the script says so: in VisualVM, double-click `blogging-platform-v-0.0.1-SNAPSHOT.jar` in the **Local** list, open the **Monitor** tab, come back to the terminal and press **Enter**. The load starts at once.
 
-| Time after the CPU jump | What is running | Screenshot |
+**When to take what** (the script tells you with a beep). The plan tests one endpoint at a time, 30 seconds each: feed, search, post detail, comments of post 1, comments of other posts, **dashboard**, add comment (a few seconds), **trending**. The clock starts when you press Enter:
+
+| Time after Enter | What is running | Screenshot |
 |---|---|---|
 | 2:30 to 3:00 | dashboard | **Threads** tab (`http-nio-8080-exec-*`, and `analytics-*` in the optimized version); **Sampler > CPU** (click *CPU* at 2:35, *Stop* at 2:55) |
 | from about 3:10 | trending (the baseline needs 2 to 3 more minutes, the optimized version 30 seconds) | **Monitor** tab (the heap against the limit, CPU, threads); **Sampler > Memory** (the `Comment` objects in the baseline) |
