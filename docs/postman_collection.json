@@ -144,6 +144,14 @@
     {
       "key": "adminDeletePostId",
       "value": ""
+    },
+    {
+      "key": "dashboardCounts",
+      "value": ""
+    },
+    {
+      "key": "searchBody",
+      "value": ""
     }
   ],
   "item": [
@@ -3116,6 +3124,199 @@
         }
       ],
       "description": "CORS is checked with the Origin header, CSRF with the sample form on its own session-based filter chain."
+    },
+    {
+      "name": "9b. Lab 5: performance (async, cache, trending)",
+      "description": "Lab 5. Each request checks the answer and a generous time limit. For a real before/after comparison under load, use the JMeter plan in perf/ (see docs/optimization-report.md). Tip: run this folder with the Collection Runner and 10 iterations to see the times in the run summary.",
+      "item": [
+        {
+          "name": "Dashboard: five counts in parallel (CompletableFuture)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('The five counts are numbers', () => ['users','posts','tags','comments','reviews'].forEach(k => pm.expect(d[k]).to.be.a('number')));",
+                  "pm.test('Answered in less than 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "pm.collectionVariables.set('dashboardCounts', JSON.stringify(d));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            },
+            "description": "Expect 200. ADMIN only. The five counts run at the same time on the analytics thread pool."
+          }
+        },
+        {
+          "name": "Dashboard again: served from the 10-second cache",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Same counts as the first call (they come from the 10-second cache)', () => pm.expect(JSON.stringify(pm.response.json().data)).to.eql(pm.collectionVariables.get('dashboardCounts')));",
+                  "pm.test('Answered in less than 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            },
+            "description": "Expect 200 and the same counts. The second call does not query the databases."
+          }
+        },
+        {
+          "name": "Trending posts: read from the background snapshot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data;",
+                  "pm.test('At most 5 posts', () => pm.expect(list.length).to.be.at.most(5));",
+                  "pm.test('Each entry has postId, title, comments and views', () => list.forEach(t => ['postId','title','comments','views'].forEach(k => pm.expect(t).to.have.property(k))));",
+                  "pm.test('The most commented post is first', () => { for (let i = 1; i < list.length; i++) pm.expect(list[i-1].comments).to.be.at.least(list[i].comments); });",
+                  "pm.test('Answered in less than 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/analytics/trending?limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "analytics",
+                "trending"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Expect 200. The list is calculated in the background every 60 seconds and a request only reads it. Each entry has the number of comments and of reads."
+          }
+        },
+        {
+          "name": "Search a keyword: first request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Answered in less than 3 seconds (the first search of a word reads the database)', () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "pm.collectionVariables.set('searchBody', JSON.stringify(pm.response.json().data.content));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/posts?keyword=Spring&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "posts"
+              ],
+              "query": [
+                {
+                  "key": "keyword",
+                  "value": "Spring"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Expect 200. The first search of a word goes to PostgreSQL."
+          }
+        },
+        {
+          "name": "Search the same keyword: served by the cache",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Same result as the first search (served by the feeds cache)', () => pm.expect(JSON.stringify(pm.response.json().data.content)).to.eql(pm.collectionVariables.get('searchBody')));",
+                  "pm.test('Answered in less than 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/posts?keyword=Spring&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "posts"
+              ],
+              "query": [
+                {
+                  "key": "keyword",
+                  "value": "Spring"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Expect 200 and the same result, from the feeds cache (60 seconds)."
+          }
+        }
+      ]
     },
     {
       "name": "10. Cleanup (run last)",

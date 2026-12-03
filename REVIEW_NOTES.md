@@ -1,8 +1,172 @@
 # Review notes: Blogging Platform V
 
-A revision guide for the lab review. For every requirement it says **what it means**, **where it is in the code** and **how to show it**. Read sections 2, 4 and 6 twice.
+A revision guide for the lab review. For every requirement it says **what it means**, **where it is in the code** and **how to show it**.
 
-Paths are inside `src/main/java/com/example/Blogging_Platform_V/`.
+- **Part A is Lab 5 (performance), this lab.** Read it first.
+- **Part B is Lab 4 (security).** It is still inside the application, and the coach can ask about it.
+
+Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they start with `docs/`, `perf/` or `src/test/`.
+
+---
+
+# Part A: Lab 5, performance
+
+## A1. Before the review (5 minutes)
+
+1. PostgreSQL (5433) and MongoDB (27017) must be running. The performance tests use their own databases, filled by `db/seed-postgres.sql` and `db/seed-mongo.js` (5,000 posts, 50,000 comments; post 1 has 5,000 comments).
+2. Run the unit tests: `.\mvnw.cmd test`. They must be green (they prove the thread safety).
+3. Open these files and keep them ready: `docs/baseline-report.md`, `docs/optimization-report.md`, the charts in `perf/results/comparison/`.
+4. You do not need to run JMeter during the review. It takes about 4 minutes per run, so show the saved results (`perf/results/optimized-1/stats.md`) and the JMeter screenshots in `docs/screenshots/`.
+
+## A2. The lab in one minute (what to say first)
+
+> "I did not guess what was slow, I **measured first**. I loaded the application with **JMeter** (20 users on each endpoint) and recorded **Java Flight Recorder**, started with `jcmd`. The baseline found four bottlenecks: the **trending posts** were calculated again on every request (134 seconds on average, 13 requests died with *OutOfMemoryError*), the **search** read the whole table (1.1 seconds), the comments of a busy post were **sorted in memory** (245 ms) and the **dashboard** ran five queries one after the other (350 ms). Then I changed six things, each linked to one measurement: a **thread pool** with `CompletableFuture` and `@Async`, a **background refresh** of the trending list, **thread-safe structures** (`ConcurrentHashMap`, `LongAdder`, `AtomicReference`), a **min-heap** for the top posts, **Caffeine caches**, and a **MongoDB index**. I ran the same test again, twice: trending 5.6 ms and no error, search 21 ms, dashboard 6 ms, the heap went from 1,024 MB to under 160 MB, and no comment was lost. I also say what the numbers do **not** prove: the dashboard gain is mostly its cache, and the trending list can be 60 seconds old."
+
+## A3. Requirement checklist
+
+### Epic 1: Bottleneck analysis
+
+| Requirement | Where | How to show |
+|---|---|---|
+| ✅ Profiling with VisualVM, JProfiler or JFR | JFR started with `jcmd` in every run (`perf/run-test.ps1`), summary in `jfr.md` of each run | Open `perf/results/baseline-1/jfr.md` and the three SVG charts next to it. |
+| ✅ Bottlenecks in post retrieval, comments, analytics | `docs/baseline-report.md`, section 5 | Show the table of section 3: trending 134 s, search 1.1 s, comments of post 1 245 ms. |
+| ✅ Baseline CPU, memory, latency, threads | `docs/baseline-report.md`, sections 3 and 4 | Heap chart `perf/results/baseline-1/memory.svg`: the line hits 1,024 MB. |
+| ✅ Report with findings and screenshots | `docs/baseline-report.md`, `docs/screenshots/jmeter-dashboard-baseline.png` | |
+| ⚠️ VisualVM screenshots | not taken: it is a desktop program. JFR (allowed by the brief) was used instead; a checklist is in section 8 of the baseline report | Say it before the coach asks. If you have time, take the 3 screenshots. |
+
+### Epic 2: Asynchronous programming
+
+| Requirement | Where | How to show |
+|---|---|---|
+| ✅ `CompletableFuture` | `service/AnalyticsService.dashboard` (5 counts with `supplyAsync` + `allOf`) | Open the method, 10 lines. |
+| ✅ `@Async` | `AnalyticsService.refreshTrending` (with `@Scheduled`) | |
+| ✅ Thread pool configured | `config/AsyncConfig`, `app.async.*` in `application.properties` | Core 4, max 8, queue 100, `CallerRunsPolicy`. |
+| ✅ Concurrent requests simulated | `perf/blogging-platform-perf.jmx`: 20 users on every endpoint | Open it in the IntelliJ JMeter plugin, or show `docs/screenshots/jmeter-dashboard-optimized.png`. |
+| ✅ No data loss | `data-check.txt` in every full run: `before 9, after 509, expected 509 -> OK` (20 threads x 25 comments on one post) | `perf/results/optimized-1/data-check.txt` |
+| ✅ Average time lower than the baseline | `docs/optimization-report.md`, section 3 | The table, and `perf/results/comparison/latency-avg.svg`. |
+
+### Epic 3: Concurrency and thread safety
+
+| Requirement | Where | How to show |
+|---|---|---|
+| ✅ Thread-safe structures | `service/ViewCounter` (`ConcurrentHashMap` + `LongAdder`), `AnalyticsService.trendingSnapshot` (`AtomicReference` + immutable list), Caffeine caches | |
+| ✅ Verified by a concurrent test | `src/test/.../ViewCounterTest`: 50 threads x 2,000 reads | Run it: the counter gives 100,000, a plain `HashMap` loses thousands (the test prints it). |
+| ✅ Pool core and max tested, CPU and memory tracked, justified | `docs/optimization-report.md`, section 5; data in `perf/results/experiments/pool-*` | The table: 1 and 16 threads are worse, 2 to 8 are the same, so 4 (= the 4 CPU threads of the machine). |
+
+### Epic 4: Data and algorithms
+
+| Requirement | Where | How to show |
+|---|---|---|
+| ✅ Efficient algorithm | `AnalyticsService.topK`: min-heap of size 50, O(n log k) instead of sorting O(n log n); `TopKTest` compares it with a full sort | |
+| ✅ Cache or index | `config/CacheConfig` (5 Caffeine caches), `entity/Comment` (`@CompoundIndex` on `postId, createdAt`) | `perf/results/baseline/explain-mongo.txt`: 5,000 documents examined before, 10 after (section 2.3 of the report). |
+| ✅ Lower latency shown | section 3 of the optimization report | |
+| ✅ Before and after in charts and tables, final report | `perf/results/comparison/`, `docs/optimization-report.md` | |
+
+### Epic 5: Metrics and reporting
+
+| Requirement | Where | How to show |
+|---|---|---|
+| ✅ Latency, throughput, memory captured; charts | JMeter (`stats.md`), JFR, SVG charts made by `perf/analyze.py` | |
+| ✅ Profiling workflow in the documentation | `docs/profiling-workflow.md` | |
+| ✅ Screenshots, results, methodology | `docs/optimization-report.md` (method in the top paragraph and section 8), README section 11 | |
+| ⚠️ Improvements shown in Postman or a client | Postman folder `9b. Lab 5: performance` checks the answers and gives a time limit; the real measure under load is JMeter, because the Postman runner sends one request at a time | Run folder 9b; then show JMeter. |
+
+### Deliverables
+
+| Deliverable | Status |
+|---|---|
+| Optimized application | ✅ tag `lab5-optimized` (the "before" version is the tag `lab5-baseline`) |
+| Profiling report | ✅ two reports |
+| Concurrency implementation | ✅ `ViewCounter`, `AtomicReference`, the pool |
+| Algorithmic enhancements | ✅ heap, HashMap, projection, `findAllById`, index, caches |
+| Test suite | ✅ JMeter plan + Postman folder 9b + 2 unit tests |
+| Documentation | ✅ README section 11, `docs/`, `perf/results/README.md` |
+
+## A4. The concepts in simple words
+
+**Why asynchronous?** A request thread that waits for a database does nothing. If the five dashboard counts do not depend on each other, five threads can ask at the same time, and the request waits for the slowest, not for the sum. That is `CompletableFuture.supplyAsync(..., executor)` and `allOf(...).join()`.
+
+**`@Async` + `@Scheduled`.** The trending list is expensive and changes slowly. So a background thread calculates it every 60 seconds and stores it. A request only *reads* the last list: it never waits for MongoDB.
+
+**The thread pool.** `core-size` threads always exist (4). When they are all busy, new tasks wait in the queue (100). Only when the queue is full are threads added, up to `max-size` (8). If everything is full, `CallerRunsPolicy` makes the caller run the task: the request is slower, but nothing is lost.
+
+**Why `ConcurrentHashMap` and `LongAdder`?** `count = count + 1` on a normal `HashMap` is three steps (read, add, write). Two threads can read the same value and one increment is lost; the test shows about a third of the reads lost. `LongAdder.increment()` is safe without a lock, and `ConcurrentHashMap.computeIfAbsent` creates each counter only once.
+
+**Why `AtomicReference` with an immutable list?** The background thread builds a complete new list, then replaces the reference in one step. A reader sees the old list or the new one, never half of one, and nobody needs a lock.
+
+**Top-k with a min-heap.** To keep the best 50 out of 5,000, keep a heap of 50. The smallest of the 50 is on top; a new post replaces it only if it is bigger. Each step costs log 50, so the total is O(n log k) instead of sorting everything, O(n log n).
+
+**Cache.** A cache is a hash map from the request (the key) to the answer. A lookup is O(1). Each cache has a **maximum size** (the least used entries are removed) and an **expiry time** (so a value cannot stay wrong for ever).
+
+**Index and projection.** The MongoDB index `(postId, createdAt)` returns the comments of a post already sorted, so the database no longer sorts 5,000 documents in memory. A projection reads only the `postId` field of the 50,000 comments. `findAllById` loads the 50 trending posts with one query, not 50 (the "N+1 problem").
+
+## A5. Demo script (about 10 minutes)
+
+1. **The problem (2 min).** Open `docs/baseline-report.md`, section 3: trending 134 s and 13 errors. Show `perf/results/baseline-1/memory.svg`: the heap flat on the 1,024 MB limit.
+2. **The code (3 min).** `AsyncConfig` (the pool), `AnalyticsService` (`dashboard`, `refreshTrending`, `topK`), `ViewCounter`, `CacheConfig`.
+3. **The proof of thread safety (1 min).** Run `.\mvnw.cmd test`. Say: "50 threads, 100,000 reads: mine counts all of them, a plain `HashMap` loses thousands."
+4. **The result (2 min).** `perf/results/comparison/latency-avg.svg` and the table of section 3. Show `optimized-1/memory.svg` (the heap stays low).
+5. **The app (1 min).** Start the app. In Postman, run folder `9b`. Call `GET /api/analytics/trending?limit=5`: each post has `comments` and `views`.
+6. **The honest limits (1 min).** Section 7 of the optimization report, in your own words.
+
+## A6. Questions the coach may ask
+
+**Why `CompletableFuture` for the dashboard and `@Async` for trending?** The dashboard needs five results *in the same request*, so I start five tasks and wait for all of them. Trending does not need to be calculated for the request at all, so it runs in the background and the request reads the stored result.
+
+**How did you choose 4, 8 and 100?** I tested 1, 2, 4, 8 and 16 threads, twice each, in opposite orders. 1 and 16 were clearly worse. From 2 to 8 I could not tell the difference. I took 4, the middle of that range and the number of CPU threads of the machine. 8 is only a reserve: threads above the core size appear only when the queue (100) is full, and the thread dumps show that it never happened.
+
+**Why is the dashboard 98 % faster? Is it the async?** No, mostly the 10-second cache. At 2 users the parallel counts cut the time by 45 %; at 20 users on this machine (already at 100 % CPU) there is no measurable gain. It is in the report.
+
+**Your first cache made the post detail slower. Why?** I used one limit of 1,000 entries for all caches, and the test reads random posts out of 5,000: most reads missed the cache, so I paid the cache cost and the database cost. A cache must be as big as the data that is read often. I fixed it with one size per cache and kept the two bad runs in `perf/results/experiments/` as evidence.
+
+**Why `LongAdder` and not `AtomicLong` or `synchronized`?** All three are correct. `LongAdder` is made for many threads incrementing the same counter: it spreads the additions and sums them when read. `synchronized` would make every request wait for the others.
+
+**Is the trending list correct?** The comment count is up to 60 seconds old; the `views` count is live. For a "trending" list that is acceptable, and it is what makes it so much faster (134 seconds to 5.6 milliseconds).
+
+**Can the cache return wrong data?** Yes, for a short time. A post change empties the `feeds` cache, but this happens just before the database transaction commits, so a request in that moment can fill the cache with the old page. The 60-second expiry limits it.
+
+**How do you know no comment was lost?** Every full JMeter run counts the comments of post 2 before and after: 20 threads add 25 comments each, and the check is `509 = 9 + 500`. It was true in 7 of 7 runs.
+
+**Why JMeter and not Postman for the load?** The Postman Collection Runner sends requests one after the other, so it cannot create 20 simultaneous users. I use Postman (folder 9b) to check the answers and JMeter to measure.
+
+**What did you not optimize?** The write path (adding a comment: about 80 ms, noisy) and the JWT check, which is a security feature.
+
+**What if there were two servers?** Each would have its own caches and view counter. A shared cache such as Redis would be needed.
+
+## A7. Weak points (know them before the coach finds them)
+
+1. **The test machine is shared and noisy.** JMeter, the application and both databases run on a 4-thread laptop at 100 % CPU, and the same test differs by 30 to 60 % between two runs. I ran everything twice and did not trust smaller differences.
+2. **The search test is the cache-hit case.** JMeter sends the same word every time. A new word costs about 150 ms on one user (measured, `perf/results/comparison/cold-vs-warm.txt`), not better than before the optimization. A full-text index would fix it; I left it out.
+3. **The dashboard gain is mostly its cache.** The parallel counts only help at low load.
+4. **Stale data:** trending up to 60 s, feeds up to 60 s, dashboard up to 10 s.
+5. **In memory only:** the caches and the view counter are lost on restart and are not shared between servers.
+6. **No VisualVM screenshots.** JFR charts and the JMeter reports are the evidence.
+7. **The write test is noisy**, so nothing is claimed about it.
+
+## A8. Code map and small changes
+
+| # | File | What to remember |
+|---|---|---|
+| 1 | `config/AsyncConfig` | `@EnableAsync`, `@EnableScheduling`, the `analyticsExecutor` pool |
+| 2 | `service/AnalyticsService` | `dashboard` (`CompletableFuture`), `trending` (reads the snapshot), `refreshTrending` (`@Async`), `calculateTrending`, `topK` |
+| 3 | `service/ViewCounter` | `ConcurrentHashMap<Long, LongAdder>` |
+| 4 | `config/CacheConfig` | five caches, each with a size and an expiry |
+| 5 | `service/PostService` | `@Cacheable` on the list, `@CacheEvict` on create, update, delete |
+| 6 | `entity/Comment` | `@CompoundIndex` |
+| 7 | `repository/CommentRepository` | `findAllPostIds`, the projection |
+| 8 | `src/test/.../ViewCounterTest`, `TopKTest` | the concurrent test and the heap test |
+
+**Small changes the coach may ask for:**
+- *Pool size*: `app.async.core-size`, `max-size`, `queue-capacity` in `application.properties`.
+- *How fresh the trending list is*: `app.trending.refresh-ms`.
+- *Cache size or expiry*: `config/CacheConfig`.
+- *How many trending posts are kept*: `MAX_TRENDING` in `AnalyticsService`.
+
+---
+
+# Part B: Lab 4, security (still part of the application)
+
+In Part B, read sections 2, 4 and 6 twice. The paths are inside `src/main/java/com/example/Blogging_Platform_V/`.
 
 ---
 
@@ -28,7 +192,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/`.
 
 ## 2. The project in one minute (what to say first)
 
-> "Platform IV adds security to Platform III. A user can **register and log in with a username and password**, or **log in with Google**, and gets a **JWT**. The token is sent in the `Authorization` header and checked by **my own filter** on every request. There are three roles, **ADMIN, AUTHOR and READER**, and each endpoint is protected with **`@PreAuthorize`**. Passwords are hashed with **BCrypt**. I configured **CORS** for the browser origins and I **disabled CSRF for the API** because it is stateless, and I show how **CSRF works on a form**. For data structures, I use a **hash map as a blacklist** for logged-out tokens (the key is the **SHA-256** hash of the token) and hash maps to **count security events and detect brute force**. Everything is **logged**, and an admin can read a **security report**. I tested all of it with a **Postman collection**."
+> "Platform IV added security to Platform III. A user can **register and log in with a username and password**, or **log in with Google**, and gets a **JWT**. The token is sent in the `Authorization` header and checked by **my own filter** on every request. There are three roles, **ADMIN, AUTHOR and READER**, and each endpoint is protected with **`@PreAuthorize`**. Passwords are hashed with **BCrypt**. I configured **CORS** for the browser origins and I **disabled CSRF for the API** because it is stateless, and I show how **CSRF works on a form**. For data structures, I use a **hash map as a blacklist** for logged-out tokens (the key is the **SHA-256** hash of the token) and hash maps to **count security events and detect brute force**. Everything is **logged**, and an admin can read a **security report**. I tested all of it with a **Postman collection**."
 
 ---
 
@@ -94,7 +258,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/`.
 | Username/password with JWT and Google | ✅ |
 | `User` and `Role` | ⚠️ `User` is an entity. `Role` is an **enum** saved as text in `users.role` (section 7). |
 | OpenAPI with secured and public endpoints | ✅ `config/OpenApiConfig`, padlocks in Swagger, none on login and register |
-| GraphQL / Postman / frontend testing | ✅ Postman collection (112 checks), GraphiQL with the `Authorization` header |
+| GraphQL / Postman / frontend testing | ✅ Postman collection (128 checks), GraphiQL with the `Authorization` header |
 | README and docs | ✅ README with two pictures, `docs/` |
 
 ---
@@ -220,7 +384,7 @@ Needs `@EnableMethodSecurity`. `hasRole('ADMIN')` checks the authority `ROLE_ADM
 
 **How would you protect a new endpoint?** Add `@PreAuthorize("hasRole('ADMIN')")` above the method. Public URLs are only the ones listed in `SecurityConfig.api`.
 
-**How did you test?** A Postman collection with 112 checks: login and token claims, the role table over REST and GraphQL, ownership, tampered, expired and revoked tokens, brute force, CORS, CSRF, and the redirect to Google.
+**How did you test?** A Postman collection with 128 checks: login and token claims, the role table over REST and GraphQL, ownership, tampered, expired and revoked tokens, brute force, CORS, CSRF, and the redirect to Google.
 
 ---
 

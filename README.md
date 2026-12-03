@@ -62,6 +62,8 @@ src/main/java/com/example/Blogging_Platform_V
 └── exception     BlogException
 ```
 
+Other folders: `docs/` (reports, diagrams, Postman collection), `perf/` (JMeter plans, the test runner, the results of every run, see [perf/results/README.md](perf/results/README.md)), `db/` (the test data for the performance tests), `src/test/` (the thread-safety tests).
+
 ## 4. Quick start
 
 You need JDK 21, PostgreSQL and MongoDB running.
@@ -233,6 +235,7 @@ Import [docs/postman_collection.json](docs/postman_collection.json) and run the 
 | 7b. Ownership checks | author 2 cannot edit or delete the post or comment of author 1 or of the reader; nobody can create in another user's name; the owner can; an ADMIN can; a missing post gives `404` | RBAC, ownership |
 | 8. Token checks | no token, tampered, expired and revoked tokens give `401`; 6 wrong passwords; the security report | JWT, blacklist, logging |
 | 9. CORS, CSRF and Google | allowed and unknown origins; form with and without the CSRF token; POST on the API needs no CSRF token; redirect to Google | CORS, CSRF, OAuth2 |
+| 9b. Lab 5: performance | the dashboard counts (twice, the second from the cache), the trending list (sorted, with `views`), a search twice (the second from the cache); each with a time limit | async, cache |
 | 10. Cleanup | deletes what the run created | |
 
 The Google login itself needs a browser (step 4 of the Google setup). The collection checks the redirect to Google.
@@ -302,6 +305,26 @@ New in the code:
 - The thread pool is set in `application.properties` (`app.async.core-size`, `max-size`, `queue-capacity`).
 - The caches are Caffeine caches with a size and an expiry time (`config/CacheConfig`). A page of posts or a search result can be up to 60 seconds old, and the dashboard counts up to 10 seconds.
 
+**Response time before and after** (average, 20 users per endpoint, lower is better; the search and the dashboard are so much faster that the bars are very short):
+
+![Average response time before and after](perf/results/comparison/latency-avg.svg)
+
+![Throughput before and after](perf/results/comparison/throughput.svg)
+
+**Memory** (Java Flight Recorder). Before, the heap reaches the 1,024 MB limit during the trending test and the garbage collector pauses the application for 244 to 321 seconds. After, it stays below 160 MB and the pauses add up to 3.5 seconds:
+
+| Before (baseline) | After (optimized) |
+|---|---|
+| ![Heap before](perf/results/baseline-1/memory.svg) | ![Heap after](perf/results/optimized-1/memory.svg) |
+
+**JMeter reports** (the same plan, 20 users on every endpoint):
+
+| Before | After |
+|---|---|
+| ![JMeter, before](docs/screenshots/jmeter-dashboard-baseline.png) | ![JMeter, after](docs/screenshots/jmeter-dashboard-optimized.png) |
+
+The CPU and thread charts, the pool-size tests and the full tables are in [the optimization report](docs/optimization-report.md). The profiling was done with Java Flight Recorder (started with `jcmd`), so its charts are SVG files; the VisualVM screenshots are a to-do item listed in section 8 of the baseline report.
+
 To repeat the tests, see [docs/profiling-workflow.md](docs/profiling-workflow.md). In short:
 
 ```powershell
@@ -310,4 +333,4 @@ To repeat the tests, see [docs/profiling-workflow.md](docs/profiling-workflow.md
 .\perf\run-test.ps1 -Name optimized -JMeterHome C:\path\to\apache-jmeter-5.6.3
 ```
 
-`perf/blogging-platform-perf.jmx` can also be opened in JMeter (or the JMeter plugin of IntelliJ) and run by hand.
+`perf/blogging-platform-perf.jmx` can also be opened in JMeter (or the JMeter plugin of IntelliJ) and run by hand. The Postman folder **9b** checks the same endpoints (answers and generous time limits); the JMeter plan is the one that measures under load.
