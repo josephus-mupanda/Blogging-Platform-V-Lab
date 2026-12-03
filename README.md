@@ -7,6 +7,8 @@ A Java 21 / Spring Boot 3.5 blogging backend (REST + GraphQL, PostgreSQL + Mongo
 - passwords hashed with **BCrypt**, **CORS** configured, **CSRF** explained and demonstrated
 - a **blacklist** for logged-out tokens, and a **security log** with a report
 
+**Lab 5 (performance):** the application was profiled, then optimized with asynchronous code, thread-safe data structures, caches and an index. Reports: [baseline](docs/baseline-report.md), [after the optimization](docs/optimization-report.md), [how to measure](docs/profiling-workflow.md). See section 11.
+
 The posts, tags, comments, pagination, transactions and caching come from Lab 3 and are described in [docs/data-layer.md](docs/data-layer.md).
 
 ---
@@ -45,12 +47,13 @@ In plain words:
 ```
 src/main/java/com/example/Blogging_Platform_V
 ├── config        SecurityConfig (filter chains, BCrypt), CorsConfig, OpenApiConfig, GraphQlConfig,
-│                 ServiceMonitoring (AOP logging), AdminSeeder (creates the first ADMIN)
+│                 ServiceMonitoring (AOP logging), AdminSeeder (creates the first ADMIN),
+│                 AsyncConfig (thread pool, Lab 5), CacheConfig (Caffeine caches, Lab 5)
 ├── filter        JwtAuthenticationFilter (checks the token on every request)
 ├── handler       JsonSecurityHandlers (the 401 and 403 answers), OAuth2LoginSuccessHandler (after Google login)
 ├── controller    rest/ (AuthController, UserController, PostController, ...) and graphql/
 ├── service       all the logic: AuthService, JwtService, UserService, PostService, TagService, ...
-│                 plus AccountUserDetailsService, TokenBlacklist and SecurityEvents
+│                 plus AccountUserDetailsService, TokenBlacklist, SecurityEvents and ViewCounter (Lab 5)
 ├── repository    Spring Data interfaces
 ├── entity        User, Post, Tag, Comment, Review
 ├── enums         Role (ADMIN, AUTHOR, READER)
@@ -266,11 +269,45 @@ The dev secret and the dev admin password are in this public repository: use the
 | Security logging and reports | `service/SecurityEvents`, `controller/rest/SecurityReportController` |
 | OpenAPI with secured and public endpoints | `config/OpenApiConfig` (bearer scheme), `@SecurityRequirements` on the public endpoints |
 | Postman tests | `docs/postman_collection.json` |
+| Lab 5: `CompletableFuture`, `@Async`, `@Scheduled`, thread pool | `config/AsyncConfig`, `service/AnalyticsService` |
+| Lab 5: thread-safe collections | `service/ViewCounter` (`ConcurrentHashMap`, `LongAdder`), `AnalyticsService` (`AtomicReference`), `ViewCounterTest` |
+| Lab 5: DSA (heap, hashing, caching) and indexing | `AnalyticsService.topK`, `config/CacheConfig`, `entity/Comment` (`@CompoundIndex`), `TopKTest` |
+| Lab 5: profiling and reports | `perf/`, `docs/baseline-report.md`, `docs/optimization-report.md` |
 
 ## 10. Known limits
+
+(Lab 5 limits, such as the 60-second age of the trending list and the in-memory caches, are in section 7 of [the optimization report](docs/optimization-report.md).)
 
 - Tags have no owner: any AUTHOR can rename any tag. An ADMIN can edit any post or comment, on purpose.
 - The `authorId` parameter is still sent by the client, but it is refused (403) if it is not the logged-in user.
 - A token stays valid until it expires, even if the user is deleted or changes role, unless the user logs out.
 - One role per user. The blacklist and counters are in memory.
 - The server speaks plain HTTP. In production use HTTPS, because a Bearer token sent over HTTP can be read.
+
+## 11. Lab 5: performance
+
+What was measured and changed, with the numbers (20 users per endpoint, JMeter and Java Flight Recorder):
+
+| | Before | After |
+|---|---:|---:|
+| Trending posts | 134 s, 13 of 46 requests failed (out of memory) | 5.6 ms, no error |
+| Keyword search | 1,113 ms | 21 ms |
+| Comments of a busy post | 245 ms | 120 ms |
+| Dashboard | 350 ms | 6 ms |
+| Largest heap | 1,024 MB | 93 – 160 MB |
+
+New in the code:
+
+- `GET /api/analytics/trending?limit=10`: the most commented posts (with how many times each was read). It is calculated in the background every 60 seconds (`app.trending.refresh-ms`).
+- The thread pool is set in `application.properties` (`app.async.core-size`, `max-size`, `queue-capacity`).
+- The caches are Caffeine caches with a size and an expiry time (`config/CacheConfig`). A page of posts or a search result can be up to 60 seconds old, and the dashboard counts up to 10 seconds.
+
+To repeat the tests, see [docs/profiling-workflow.md](docs/profiling-workflow.md). In short:
+
+```powershell
+.\mvnw.cmd test                                                    # thread-safety tests
+.\mvnw.cmd clean package
+.\perf\run-test.ps1 -Name optimized -JMeterHome C:\path\to\apache-jmeter-5.6.3
+```
+
+`perf/blogging-platform-perf.jmx` can also be opened in JMeter (or the JMeter plugin of IntelliJ) and run by hand.

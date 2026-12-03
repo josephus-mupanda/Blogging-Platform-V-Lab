@@ -1,0 +1,28 @@
+{
+ "00 Login (setUp)": {
+  "samples": 1,
+  "errors": 0,
+  "avg_ms": 823.0,
+  "median_ms": 823,
+  "p90_ms": 823,
+  "p95_ms": 823,
+  "p99_ms": 823,
+  "max_ms": 823,
+  "throughput_rps": 1.2,
+  "start": 1796311648314,
+  "end": 1796311649137
+ },
+ "06 Dashboard (analytics)": {
+  "samples": 626,
+  "errors": 0,
+  "avg_ms": 810.6,
+  "median_ms": 733,
+  "p90_ms": 1151,
+  "p95_ms": 1523,
+  "p99_ms": 2507,
+  "max_ms": 3873,
+  "throughput_rps": 20.6,
+  "start": 1796311653306,
+  "end": 1796311683658
+ }
+}
