@@ -21,7 +21,7 @@ All endpoints return correct data. The write test added 500 comments in each run
 - **Data** (the same for every run): 5,000 posts, 50 authors, 20 tags, 50,000 comments (post 1 has 5,000 of them), 10,000 reviews. See [db/seed-postgres.sql](../db/seed-postgres.sql) and [db/seed-mongo.js](../db/seed-mongo.js).
 - **Load:** [JMeter plan](../perf/blogging-platform-perf.jmx). One endpoint at a time, **20 users at the same time for 30 seconds**, no waiting between requests, every request sent with the same ADMIN token. The write test sends 20 × 25 comments.
 - **Profiling:** Java Flight Recorder started with `jcmd <pid> JFR.start name=run settings=profile` for CPU, heap, threads, GC and the busiest methods. `jcmd` also gave `GC.heap_info` and `Thread.print` at the end. Query plans: `EXPLAIN ANALYZE` (PostgreSQL) and `explain("executionStats")` (MongoDB).
-- **Repeated:** two full runs. The tables show the **mean of the two**. A first attempt (with the tests in another order) gave the same picture, see `perf/results/baseline-first-attempt`.
+- **Repeated:** two full runs. The tables show the **mean of the two**.
 - Debug logging was switched off, so the measurement is not about logging. The workflow is in [profiling-workflow.md](profiling-workflow.md).
 
 ## 3. Baseline results (JMeter, 20 users)
@@ -37,13 +37,13 @@ All endpoints return correct data. The write test added 500 comments in each run
 | 07 Add comment (write) | 1,000 | 0 | 97 ms | 80 ms | 222 ms | 316 ms | 1,999 ms | 80 |
 | 08 Trending posts (analytics) | 46 | **13** | **133,897 ms** | 179,681 ms | 183,273 ms | 184,094 ms | 211,069 ms | 0.1 – 0.2 |
 
-The two runs agree within about 30 % for every read endpoint. The write test is noisier (175 ms in one run, 19 ms in the other), so no conclusion is drawn from it. Files: [stats.md](../perf/results/baseline/stats.md) (mean), `perf/results/baseline-1` and `baseline-2` (each run).
+The two runs agree within about 30 % for every read endpoint. The write test is noisier (175 ms in one run, 19 ms in the other), so no conclusion is drawn from it.
 
-![Average and 95th percentile response time](../perf/results/baseline/latency.svg)
+![Average and 95th percentile response time](charts/baseline-latency.svg)
 
-![Throughput](../perf/results/baseline/throughput.svg)
+![Throughput](charts/baseline-throughput.svg)
 
-JMeter's own report of run 1 (open `perf/results/baseline-1/dashboard/index.html` after a run):
+JMeter's own report of run 1 (JMeter writes it as an HTML page, `perf/results/<run>/dashboard/index.html`):
 
 ![JMeter dashboard, baseline](screenshots/jmeter-dashboard-baseline.png)
 
@@ -71,11 +71,11 @@ JMeter's own report of run 1 (open `perf/results/baseline-1/dashboard/index.html
 | 07 Add comment | 7 % / 6 % | small | almost idle |
 | 08 Trending | 59 % / 62 % | **1,024 MB** (limit) | most of the CPU is the garbage collector |
 
-![CPU](../perf/results/baseline-1/cpu.svg)
+![CPU](charts/baseline-cpu.svg)
 
-![Heap](../perf/results/baseline-1/memory.svg)
+![Heap](charts/baseline-memory.svg)
 
-![Threads](../perf/results/baseline-1/threads.svg)
+![Threads](charts/baseline-threads.svg)
 
 **Important to read the charts:** the "whole machine" line is at 100 % during every test, because JMeter, PostgreSQL and MongoDB use the same four threads as the application. So every test is partly limited by the machine. This affects baseline and optimized runs in the same way, so the comparison stays fair, but the absolute numbers are lower than on a server. With a closed test like this one (20 users, no waiting), **average time ≈ 20 ÷ requests per second**, so throughput and response time tell the same story.
 

@@ -62,7 +62,7 @@ src/main/java/com/example/Blogging_Platform_V
 └── exception     BlogException
 ```
 
-Other folders: `docs/` (reports, diagrams, Postman collection), `perf/` (JMeter plans, the test runner, the results of every run, see [perf/results/README.md](perf/results/README.md)), `db/` (the test data for the performance tests), `src/test/` (the thread-safety tests).
+Other folders: `docs/` (reports, charts, screenshots, diagrams, Postman collection), `perf/` (the JMeter test plans and the scripts that run them; their output goes to `perf/results/`, which git ignores), `db/` (the test data for the performance tests), `src/test/` (the thread-safety tests).
 
 ## 4. Quick start
 
@@ -307,15 +307,15 @@ New in the code:
 
 **Response time before and after** (average, 20 users per endpoint, lower is better; the search and the dashboard are so much faster that the bars are very short):
 
-![Average response time before and after](perf/results/comparison/latency-avg.svg)
+![Average response time before and after](docs/charts/compare-latency-avg.svg)
 
-![Throughput before and after](perf/results/comparison/throughput.svg)
+![Throughput before and after](docs/charts/compare-throughput.svg)
 
 **Memory** (Java Flight Recorder). Before, the heap reaches the 1,024 MB limit during the trending test and the garbage collector pauses the application for 244 to 321 seconds. After, it stays below 160 MB and the pauses add up to 3.5 seconds:
 
 | Before (baseline) | After (optimized) |
 |---|---|
-| ![Heap before](perf/results/baseline-1/memory.svg) | ![Heap after](perf/results/optimized-1/memory.svg) |
+| ![Heap before](docs/charts/baseline-memory.svg) | ![Heap after](docs/charts/optimized-memory.svg) |
 
 **JMeter reports** (the same plan, 20 users on every endpoint):
 

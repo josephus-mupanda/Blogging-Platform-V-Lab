@@ -15,8 +15,8 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 
 1. PostgreSQL (5433) and MongoDB (27017) must be running. The performance tests use their own databases, filled by `db/seed-postgres.sql` and `db/seed-mongo.js` (5,000 posts, 50,000 comments; post 1 has 5,000 comments).
 2. Run the unit tests: `.\mvnw.cmd test`. They must be green (they prove the thread safety).
-3. Open these files and keep them ready: `docs/baseline-report.md`, `docs/optimization-report.md`, the charts in `perf/results/comparison/`.
-4. You do not need to run JMeter during the review. It takes about 4 minutes per run, so show the saved results (`perf/results/optimized-1/stats.md`) and the JMeter screenshots in `docs/screenshots/`.
+3. Open these files and keep them ready: `docs/baseline-report.md`, `docs/optimization-report.md`, the charts in `docs/charts/`.
+4. You do not need to run JMeter during the review. It takes about 4 minutes per run, so show the tables of the reports and the JMeter screenshots in `docs/screenshots/`.
 
 ## A2. The lab in one minute (what to say first)
 
@@ -28,9 +28,9 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 
 | Requirement | Where | How to show |
 |---|---|---|
-| ✅ Profiling with VisualVM, JProfiler or JFR | JFR started with `jcmd` in every run (`perf/run-test.ps1`), summary in `jfr.md` of each run | Open `perf/results/baseline-1/jfr.md` and the three SVG charts next to it. |
+| ✅ Profiling with VisualVM, JProfiler or JFR | JFR started with `jcmd` in every run (`perf/run-test.ps1`), summary in section 4 of each report | Open `docs/baseline-report.md`, section 4: the table and the three charts (`docs/charts/baseline-*.svg`). |
 | ✅ Bottlenecks in post retrieval, comments, analytics | `docs/baseline-report.md`, section 5 | Show the table of section 3: trending 134 s, search 1.1 s, comments of post 1 245 ms. |
-| ✅ Baseline CPU, memory, latency, threads | `docs/baseline-report.md`, sections 3 and 4 | Heap chart `perf/results/baseline-1/memory.svg`: the line hits 1,024 MB. |
+| ✅ Baseline CPU, memory, latency, threads | `docs/baseline-report.md`, sections 3 and 4 | Heap chart `docs/charts/baseline-memory.svg`: the line hits 1,024 MB. |
 | ✅ Report with findings and screenshots | `docs/baseline-report.md`, `docs/screenshots/jmeter-dashboard-baseline.png` | |
 | ⚠️ VisualVM screenshots | 4 kept: Monitor and Memory, before and after (`docs/screenshots/visualvm-*.png`). Threads and CPU sampler are **not included**: the first attempts did not show the useful part, and JFR (allowed by the brief) covers CPU and threads | Show the Monitor pair (heap at 1,000 MB against flat at 500 MB). Say it before the coach asks. |
 
@@ -42,8 +42,8 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 | ✅ `@Async` | `AnalyticsService.refreshTrending` (with `@Scheduled`) | |
 | ✅ Thread pool configured | `config/AsyncConfig`, `app.async.*` in `application.properties` | Core 4, max 8, queue 100, `CallerRunsPolicy`. |
 | ✅ Concurrent requests simulated | `perf/blogging-platform-perf.jmx`: 20 users on every endpoint | Open it in the IntelliJ JMeter plugin, or show `docs/screenshots/jmeter-dashboard-optimized.png`. |
-| ✅ No data loss | `data-check.txt` in every full run: `before 9, after 509, expected 509 -> OK` (20 threads x 25 comments on one post) | `perf/results/optimized-1/data-check.txt` |
-| ✅ Average time lower than the baseline | `docs/optimization-report.md`, section 3 | The table, and `perf/results/comparison/latency-avg.svg`. |
+| ✅ No data loss | a check at the end of every full run (`perf/run-test.ps1`): `before 9, after 509, expected 509 -> OK` (20 threads x 25 comments on one post) | optimization report, section 2.2, proof 2 |
+| ✅ Average time lower than the baseline | `docs/optimization-report.md`, section 3 | The table, and `docs/charts/compare-latency-avg.svg`. |
 
 ### Epic 3: Concurrency and thread safety
 
@@ -51,16 +51,16 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 |---|---|---|
 | ✅ Thread-safe structures | `service/ViewCounter` (`ConcurrentHashMap` + `LongAdder`), `AnalyticsService.trendingSnapshot` (`AtomicReference` + immutable list), Caffeine caches | |
 | ✅ Verified by a concurrent test | `src/test/.../ViewCounterTest`: 50 threads x 2,000 reads | Run it: the counter gives 100,000, a plain `HashMap` loses thousands (the test prints it). |
-| ✅ Pool core and max tested, CPU and memory tracked, justified | `docs/optimization-report.md`, section 5; data in `perf/results/experiments/pool-*` | The table: 1 and 16 threads are worse, 2 to 8 are the same, so 4 (= the 4 CPU threads of the machine). |
+| ✅ Pool core and max tested, CPU and memory tracked, justified | `docs/optimization-report.md`, section 5 | The table: 1 and 16 threads are worse, 2 to 8 are the same, so 4 (= the 4 CPU threads of the machine). |
 
 ### Epic 4: Data and algorithms
 
 | Requirement | Where | How to show |
 |---|---|---|
 | ✅ Efficient algorithm | `AnalyticsService.topK`: min-heap of size 50, O(n log k) instead of sorting O(n log n); `TopKTest` compares it with a full sort | |
-| ✅ Cache or index | `config/CacheConfig` (5 Caffeine caches), `entity/Comment` (`@CompoundIndex` on `postId, createdAt`) | `perf/results/baseline/explain-mongo.txt`: 5,000 documents examined before, 10 after (section 2.3 of the report). |
+| ✅ Cache or index | `config/CacheConfig` (5 Caffeine caches), `entity/Comment` (`@CompoundIndex` on `postId, createdAt`) | MongoDB `explain`: 5,000 documents examined before, 10 after (section 2.3 of the report). |
 | ✅ Lower latency shown | section 3 of the optimization report | |
-| ✅ Before and after in charts and tables, final report | `perf/results/comparison/`, `docs/optimization-report.md` | |
+| ✅ Before and after in charts and tables, final report | `docs/charts/`, `docs/optimization-report.md` | |
 
 ### Epic 5: Metrics and reporting
 
@@ -80,7 +80,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 | Concurrency implementation | ✅ `ViewCounter`, `AtomicReference`, the pool |
 | Algorithmic enhancements | ✅ heap, HashMap, projection, `findAllById`, index, caches |
 | Test suite | ✅ JMeter plan + Postman folder 9b + 2 unit tests |
-| Documentation | ✅ README section 11, `docs/`, `perf/results/README.md` |
+| Documentation | ✅ README section 11, `docs/` |
 
 ## A4. The concepts in simple words
 
@@ -102,10 +102,10 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 
 ## A5. Demo script (about 10 minutes)
 
-1. **The problem (2 min).** Open `docs/baseline-report.md`, section 3: trending 134 s and 13 errors. Show `perf/results/baseline-1/memory.svg`: the heap flat on the 1,024 MB limit.
+1. **The problem (2 min).** Open `docs/baseline-report.md`, section 3: trending 134 s and 13 errors. Show `docs/charts/baseline-memory.svg`: the heap flat on the 1,024 MB limit.
 2. **The code (3 min).** `AsyncConfig` (the pool), `AnalyticsService` (`dashboard`, `refreshTrending`, `topK`), `ViewCounter`, `CacheConfig`.
 3. **The proof of thread safety (1 min).** Run `.\mvnw.cmd test`. Say: "50 threads, 100,000 reads: mine counts all of them, a plain `HashMap` loses thousands."
-4. **The result (2 min).** `perf/results/comparison/latency-avg.svg` and the table of section 3. Show `optimized-1/memory.svg` (the heap stays low).
+4. **The result (2 min).** `docs/charts/compare-latency-avg.svg` and the table of section 3. Show `docs/charts/optimized-memory.svg` (the heap stays low).
 5. **The app (1 min).** Start the app. In Postman, run folder `9b`. Call `GET /api/analytics/trending?limit=5`: each post has `comments` and `views`.
 6. **The honest limits (1 min).** Section 7 of the optimization report, in your own words.
 
@@ -117,7 +117,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 
 **Why is the dashboard 98 % faster? Is it the async?** No, mostly the 10-second cache. At 2 users the parallel counts cut the time by 45 %; at 20 users on this machine (already at 100 % CPU) there is no measurable gain. It is in the report.
 
-**Your first cache made the post detail slower. Why?** I used one limit of 1,000 entries for all caches, and the test reads random posts out of 5,000: most reads missed the cache, so I paid the cache cost and the database cost. A cache must be as big as the data that is read often. I fixed it with one size per cache and kept the two bad runs in `perf/results/experiments/` as evidence.
+**Your first cache made the post detail slower. Why?** I used one limit of 1,000 entries for all caches, and the test reads random posts out of 5,000: most reads missed the cache, so I paid the cache cost and the database cost. A cache must be as big as the data that is read often. I fixed it with one size per cache and the numbers of the two bad runs are in section 2.3 of the report.
 
 **Why `LongAdder` and not `AtomicLong` or `synchronized`?** All three are correct. `LongAdder` is made for many threads incrementing the same counter: it spreads the additions and sums them when read. `synchronized` would make every request wait for the others.
 
@@ -125,7 +125,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 
 **Can the cache return wrong data?** Yes, for a short time. A post change empties the `feeds` cache, but this happens just before the database transaction commits, so a request in that moment can fill the cache with the old page. The 60-second expiry limits it.
 
-**How do you know no comment was lost?** Every full JMeter run counts the comments of post 2 before and after: 20 threads add 25 comments each, and the check is `509 = 9 + 500`. It was true in 7 of 7 runs.
+**How do you know no comment was lost?** Every full JMeter run counts the comments of post 2 before and after: 20 threads add 25 comments each, and the check is `509 = 9 + 500`. It was true in 6 of 6 runs.
 
 **Why JMeter and not Postman for the load?** The Postman Collection Runner sends requests one after the other, so it cannot create 20 simultaneous users. I use Postman (folder 9b) to check the answers and JMeter to measure.
 
@@ -136,7 +136,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 ## A7. Weak points (know them before the coach finds them)
 
 1. **The test machine is shared and noisy.** JMeter, the application and both databases run on a 4-thread laptop at 100 % CPU, and the same test differs by 30 to 60 % between two runs. I ran everything twice and did not trust smaller differences.
-2. **The search test is the cache-hit case.** JMeter sends the same word every time. A new word costs about 150 ms on one user (measured, `perf/results/comparison/cold-vs-warm.txt`), not better than before the optimization. A full-text index would fix it; I left it out.
+2. **The search test is the cache-hit case.** JMeter sends the same word every time. A new word costs about 150 ms on one user (measured with one user, section 7 of the report), not better than before the optimization. A full-text index would fix it; I left it out.
 3. **The dashboard gain is mostly its cache.** The parallel counts only help at low load.
 4. **Stale data:** trending up to 60 s, feeds up to 60 s, dashboard up to 10 s.
 5. **In memory only:** the caches and the view counter are lost on restart and are not shared between servers.

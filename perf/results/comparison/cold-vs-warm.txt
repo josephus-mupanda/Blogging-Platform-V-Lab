@@ -1,8 +1,0 @@
-== baseline
-Search, 8 different words          first request: median   215.0 ms   second request: median  220.5 ms
-Feed, 8 different pages            first request: median    36.7 ms   second request: median   33.4 ms
-Post detail, 8 different posts     first request: median    20.2 ms   second request: median   12.7 ms
-== optimized
-Search, 8 different words          first request: median   148.3 ms   second request: median    7.1 ms
-Feed, 8 different pages            first request: median    30.9 ms   second request: median    8.2 ms
-Post detail, 8 different posts     first request: median    10.2 ms   second request: median    5.7 ms

@@ -42,12 +42,10 @@ build/
 # Log files
 logs/
 
-# Lab 5: raw test files are big and can be created again with perf/run-test.ps1. The summaries and charts are kept.
-/perf/results/**/results.jtl
-/perf/results/**/recording.jfr
-/perf/results/**/dashboard/
-/perf/results/**/app.log
-/perf/results/**/app.err
-/perf/results/**/jmeter.log
+# Lab 5: perf/results is only the output folder of perf/run-test.ps1 (big files).
+# The numbers are in the reports and the charts in docs/charts.
+/perf/results/
+/perf-*.out
+/jmeter.log
 /perf-*.out
 /jmeter.log

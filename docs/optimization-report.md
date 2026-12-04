@@ -80,7 +80,7 @@ A request no longer waits for MongoDB. The cost is paid once a minute, in the ba
 | `ViewCounter` (`ConcurrentHashMap` + `LongAdder`) | **100,000** | **0** (the test asserts it) |
 | plain `HashMap` with `put(key, get(key) + 1)`, same threads | 82,453 and 66,622 (two runs) | **17,547 and 33,378**: a race condition |
 
-**Proof 2, concurrent API writes** (JMeter, in every run of this report): 20 threads add 25 comments each to the same post at the same time. In all 7 full runs (the baseline runs, the optimized runs, and the earlier attempts kept in `perf/results`; see [perf/results/README.md](../perf/results/README.md)): `before 9, after 509, expected 509 -> OK, nothing lost` ([example](../perf/results/optimized-1/data-check.txt)).
+**Proof 2, concurrent API writes** (JMeter, in every run of this report): 20 threads add 25 comments each to the same post at the same time. In all 6 full runs (2 baseline runs, 2 optimized runs and the 2 runs of the first cache version): `before 9, after 509, expected 509 -> OK, nothing lost`.
 
 **Proof 3, readers while the snapshot is replaced:** the background refresh replaced the trending list 3 to 4 times during each optimized run while 20 users were reading. The two optimized runs had **0 errors in 623,964 requests** and no damaged answer.
 
@@ -109,7 +109,7 @@ The caches (`CacheConfig`):
 
 A cache key is a hash of the request, so a lookup costs the same for 10 or 10,000 entries (O(1)). When a cache is full, Caffeine removes the entries used the least.
 
-> **A mistake the measurements caught.** The first version used one limit of 1,000 entries for all caches. The test reads random posts out of 5,000, so at most one read in five could hit the cache, and reading a post became *slower* than before: 17 – 23 ms against 12 ms. A cache must be at least as big as the data that is read often. With a size per cache (above) the same test gives 7.7 – 9.5 ms. The two runs of the first version are kept in `perf/results/experiments/experiment-cache-limit-1000-run1` and `-run2`.
+> **A mistake the measurements caught.** The first version used one limit of 1,000 entries for all caches. The test reads random posts out of 5,000, so at most one read in five could hit the cache, and reading a post became *slower* than before: 17 – 23 ms against 12 ms. A cache must be at least as big as the data that is read often. With a size per cache (above) the same test gives 7.7 – 9.5 ms.
 
 ## 3. Before and after, JMeter (20 users, mean of 2 runs)
 
@@ -124,15 +124,15 @@ A cache key is a hash of the request, so a lookup costs the same for 10 or 10,00
 | Add comment (write) | 96.7 ms | 80.8 ms | not significant | 222 ms | 250 ms | 80 | 94 |
 | Trending posts | 133,897 ms | 5.6 ms | **−100 %** | 183,273 ms | 31.5 ms | 0.1 – 0.2 | 3,198 |
 
-Errors: **13 → 0** (all 13 were trending). The two optimized runs, one by one, are in [perf/results/optimized-1](../perf/results/optimized-1/stats.md) and [optimized-2](../perf/results/optimized-2/stats.md); the two runs differ by 10 – 65 % for the same endpoint (the search is the most variable), so smaller differences are noise. The write test (add a comment) did not change and its time is noisy, so nothing is claimed about it. Data: [comparison.md](../perf/results/comparison/comparison.md).
+Errors: **13 → 0** (all 13 were trending). The two optimized runs differ by 10 – 65 % for the same endpoint (the search is the most variable), so smaller differences are noise. The write test (add a comment) did not change and its time is noisy, so nothing is claimed about it.
 
-![Average response time before and after](../perf/results/comparison/latency-avg.svg)
+![Average response time before and after](charts/compare-latency-avg.svg)
 
-![95th percentile response time](../perf/results/comparison/latency-p95.svg)
+![95th percentile response time](charts/compare-latency-p95.svg)
 
-![Throughput before and after](../perf/results/comparison/throughput.svg)
+![Throughput before and after](charts/compare-throughput.svg)
 
-JMeter's own report of the optimized run 1 (`perf/results/optimized-1/dashboard/index.html`):
+JMeter's own report of the optimized run 1 (an HTML page made by JMeter):
 
 ![JMeter dashboard, optimized](screenshots/jmeter-dashboard-optimized.png)
 
@@ -155,13 +155,22 @@ How to read it:
 - **CPU:** the JVM uses *slightly more* CPU on average (36 – 37 % against 32 – 35 %). This is expected: it answers many more requests per second, and in the baseline the CPU time was lost waiting for a full heap. The peak is lower.
 - **Threads:** the 4 `analytics-*` threads are the pool of section 2.1, and the `scheduling` thread starts the trending refresh. More request threads exist at the end because the faster application receives more requests at the same time.
 
-![CPU, optimized run 1](../perf/results/optimized-1/cpu.svg)
+The thread dump at the end of the optimized run 1 (`jcmd <pid> Thread.print`) shows the pool. The baseline has no `analytics-` thread. The four threads are `WAITING` for the next task in the queue of the pool, which is normal when the test is over:
 
-![Heap, optimized run 1](../perf/results/optimized-1/memory.svg)
+```
+"analytics-1"  cpu=921.88ms  elapsed=274.32s  WAITING (parking)  at ThreadPoolExecutor.getTask
+"analytics-2"  cpu=640.62ms  elapsed=269.42s  WAITING (parking)  at ThreadPoolExecutor.getTask
+"analytics-3"  cpu=359.38ms  elapsed=269.41s  WAITING (parking)  at ThreadPoolExecutor.getTask
+"analytics-4"  cpu=593.75ms  elapsed=269.41s  WAITING (parking)  at ThreadPoolExecutor.getTask
+```
 
-![Threads, optimized run 1](../perf/results/optimized-1/threads.svg)
+![CPU, optimized run 1](charts/optimized-cpu.svg)
 
-Compare with the baseline charts: [CPU](../perf/results/baseline-1/cpu.svg), [heap](../perf/results/baseline-1/memory.svg), [threads](../perf/results/baseline-1/threads.svg). The heap chart is the clearest: in the baseline the heap rises to 1,024 MB during the trending test, and now it stays flat.
+![Heap, optimized run 1](charts/optimized-memory.svg)
+
+![Threads, optimized run 1](charts/optimized-threads.svg)
+
+Compare with the baseline charts: [CPU](charts/baseline-cpu.svg), [heap](charts/baseline-memory.svg), [threads](charts/baseline-threads.svg). The heap chart is the clearest: in the baseline the heap rises to 1,024 MB during the trending test, and now it stays flat.
 
 ### 4.1 VisualVM, before and after
 
@@ -187,13 +196,13 @@ The class is identified by its counts: in the baseline, 554,413 `ObjectId`, 557,
 - **One run each**, with VisualVM attached, on a slow shared laptop: they show the shape of the problem, they are not a measurement.
 - **The 232 MB is not the "93 to 160 MB" of the table above.** The histogram is a snapshot of the live objects at one moment, taken during the background refresh of the trending list. The 93 to 160 MB is the heap after the garbage collections recorded by Java Flight Recorder during the whole run. They are different measures. Both are far below the 1,024 MB of the baseline.
 - **The "used heap" peaks near 400 MB in the optimized Monitor are not live data**: it is memory waiting to be collected. Before the trending test, the two versions look alike (saw-tooth below about 400 MB); the difference appears with the trending test, as in the tables above.
-- **Not included:** the Threads tab and the Sampler > CPU screenshots. The first attempts did not show the useful part (the CPU sampler showed only totals per thread, and the Threads tab did not show the pool threads), so they were left out instead of being shown as evidence. The CPU and the threads are documented with Java Flight Recorder: `cpu.svg` and `threads.svg` above, the thread dump (4 `analytics-` threads in [thread-dump.txt](../perf/results/optimized-1/thread-dump.txt)) and the "busiest methods" tables. The brief asks for "VisualVM, JProfiler **or** Java Flight Recorder".
+- **Not included:** the Threads tab and the Sampler > CPU screenshots. The first attempts did not show the useful part (the CPU sampler showed only totals per thread, and the Threads tab did not show the pool threads), so they were left out instead of being shown as evidence. The CPU and the threads are documented with Java Flight Recorder: `cpu.svg` and `threads.svg` above, the thread dump (the 4 `analytics-` threads, excerpt in section 4) and the "busiest methods" tables. The brief asks for "VisualVM, JProfiler **or** Java Flight Recorder".
 
 ## 5. Thread pool tuning (user story 3.2)
 
 **Question:** how many threads should the pool have? Too few and the five counts of a dashboard request wait for each other. Too many and they fight for the same database connections (the Hikari pool has 10) and the same 4 CPU threads.
 
-**Test** (results in `perf/results/experiments/pool-*` and `pool-b-*`): the dashboard alone (`perf/dashboard-only.jmx`), 20 users, 30 seconds, `core-size` = `max-size` = N, queue 100, **without** the dashboard cache so that every request runs the five counts. Each size was run twice, in opposite orders, because the machine's speed drifts a little during the day.
+**Test:** the dashboard alone (`perf/dashboard-only.jmx`), 20 users, 30 seconds, `core-size` = `max-size` = N, queue 100, **without** the dashboard cache so that every request runs the five counts. Each size was run twice, in opposite orders, because the machine's speed drifts a little during the day.
 
 | Pool threads (core = max) | Round 1: average, req/s | Round 2: average, req/s | Mean average | Mean req/s | Mean 95th pct |
 |---:|---|---|---:|---:|---:|
@@ -217,7 +226,7 @@ The JVM used 9 – 19 % CPU in all of these runs, and the heap stayed at 54 – 
 
 | Dashboard only, no cache | Sequential (before) | Parallel, 4 threads (after) |
 |---|---:|---:|
-| **2 users** (the machine is not saturated), 1 run each (`experiments/dash-*-2users`) | 128 ms, 14.8 req/s | **70 ms, 27.2 req/s** (−45 %) |
+| **2 users** (the machine is not saturated), 1 run each | 128 ms, 14.8 req/s | **70 ms, 27.2 req/s** (−45 %) |
 | **20 users**, run 1 (back to back) | 1,335 ms | 1,128 ms (−15 %) |
 | **20 users**, run 2 (back to back) | 865 ms | 938 ms (+8 %) |
 
@@ -235,7 +244,7 @@ With few users, the parallel counts cut the latency of a request almost in half.
 | 2.1 | Thread pools configured | `AsyncConfig`, `app.async.*`, section 5 |
 | 2.1 | Responsive during simultaneous requests | 20 users on every endpoint, 0 errors after the optimization |
 | 2.2 | Concurrent requests with JMeter | [the plan](../perf/blogging-platform-perf.jmx) |
-| 2.2 | No data loss under concurrent requests | 509 of 509 comments, 7 of 7 runs; `ViewCounterTest` |
+| 2.2 | No data loss under concurrent requests | 509 of 509 comments, 6 of 6 runs; `ViewCounterTest` |
 | 2.2 | Average response time lower than the baseline | section 3 |
 | 3.1 | `ConcurrentHashMap` or similar | `ViewCounter`, `AtomicReference`, section 2.2 |
 | 3.1 | Verified by concurrent tests; no race conditions | `ViewCounterTest`: 0 of 100,000 lost, against 17,547 and 33,378 for a `HashMap` |
@@ -248,7 +257,7 @@ With few users, the parallel counts cut the latency of a request almost in half.
 ## 7. Limits and trade-offs (please read)
 
 1. **The trending list is not real time.** The comment counts are up to 60 seconds old (`app.trending.refresh-ms`). The view counts are live. The baseline recalculated on every request, which is why it could not survive load. A blog "trending" list does not need to be exact to the second.
-2. **The search test measures the cache-hit case.** The JMeter test sends the same word every time, so after the first request every search is served by the cache. A **new** word still costs what it cost before: it reads all the posts (about 66 ms in PostgreSQL for one user). We measured it with one user on an idle machine (`perf/results/comparison/cold-vs-warm.txt`): the first request for each of 8 new words took a median of 148 ms, and the second request for the same word took 7 ms. The baseline took about 215 ms for both requests, because it had no cache. So a new word was not slower than before in this test, and a repeated word is about 30 times faster. The 148 ms against 215 ms is a single-user comparison on a warm JVM and is within the noise of this machine, so we do not claim that the first request got faster. A full-text index would be the real fix for the first search of every new word, but it needs a database extension and was left out.
+2. **The search test measures the cache-hit case.** The JMeter test sends the same word every time, so after the first request every search is served by the cache. A **new** word still costs what it cost before: it reads all the posts (about 66 ms in PostgreSQL for one user). We measured it with one user on an idle machine, with 8 new words, each asked twice: the first request for each of 8 new words took a median of 148 ms, and the second request for the same word took 7 ms. The baseline took about 215 ms for both requests, because it had no cache. So a new word was not slower than before in this test, and a repeated word is about 30 times faster. The 148 ms against 215 ms is a single-user comparison on a warm JVM and is within the noise of this machine, so we do not claim that the first request got faster. A full-text index would be the real fix for the first search of every new word, but it needs a database extension and was left out.
 3. **The cache can be briefly out of date.** A post that is created, updated or deleted empties the `feeds` cache, but the cache is emptied when the method returns, which can be just before the database transaction commits. A request in that very short moment can fill the cache with the old data. The 60-second expiry limits the damage. The dashboard counts may be 10 seconds old.
 4. **The caches live in the memory of one application.** With two servers, each has its own cache and its own view counter. A shared cache (for example Redis) would be needed then.
 5. **The view counter is in memory.** It starts again from zero when the application restarts. It is a measure of recent popularity, not a statistic to keep.
@@ -264,6 +273,8 @@ With few users, the parallel counts cut the latency of a request almost in half.
 git checkout lab5-baseline; .\mvnw.cmd clean package; .\perf\run-test.ps1 -Name baseline ...   # the "before" version
 python perf\analyze.py compare perf\results\baseline perf\results\optimized perf\results\comparison
 ```
+
+`perf/results/` is only the output folder of these scripts, and git ignores it (the files are big). The numbers used are copied in the tables of the two reports, and the charts in `docs/charts/`.
 
 See [profiling-workflow.md](profiling-workflow.md) for every step. The Postman collection of Lab 4 still works (the endpoints are the same; the trending list has a new `views` field) and has a new folder, `9b. Lab 5: performance`.
 

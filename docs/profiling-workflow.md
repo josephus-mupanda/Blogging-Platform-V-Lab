@@ -41,7 +41,7 @@ mongosh $env:DB_MONGO_URI db/seed-mongo.js
 5. Run the JMeter plan [perf/blogging-platform-perf.jmx](../perf/blogging-platform-perf.jmx) without the screen (`jmeter -n`). Each endpoint is tested by itself, one after the other: 20 users, 30 seconds, no waiting time between requests.
 6. Take the memory and thread picture: `jcmd <pid> GC.heap_info` and `jcmd <pid> Thread.print`. Save the recording: `jcmd <pid> JFR.dump`.
 7. Check the data: the write test adds 500 comments to post 2. The count must grow by exactly 500.
-8. `perf/analyze.py` writes the tables (`stats.md`, `jfr.md`) and the charts (`cpu.svg`, `memory.svg`, `threads.svg`) in `perf/results/<name>/`. JMeter also writes an HTML dashboard in `perf/results/<name>/dashboard/index.html`.
+8. `perf/analyze.py` writes the tables (`stats.md`, `jfr.md`) and the charts (`cpu.svg`, `memory.svg`, `threads.svg`) in `perf/results/<name>/`. JMeter also writes an HTML dashboard in `perf/results/<name>/dashboard/index.html`. Git ignores `perf/results/` (big files): copy the charts you want to show into `docs/charts/`.
 
 ```powershell
 .\mvnw.cmd clean package
