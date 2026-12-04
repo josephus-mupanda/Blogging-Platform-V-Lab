@@ -323,7 +323,16 @@ New in the code:
 |---|---|
 | ![JMeter, before](docs/screenshots/jmeter-dashboard-baseline.png) | ![JMeter, after](docs/screenshots/jmeter-dashboard-optimized.png) |
 
-The CPU and thread charts, the pool-size tests and the full tables are in [the optimization report](docs/optimization-report.md). The profiling was done with Java Flight Recorder (started with `jcmd`), so its charts are SVG files; the VisualVM screenshots are a to-do item listed in section 8 of the baseline report.
+**VisualVM** (one run per version; the Monitor tab and the memory histogram during the trending test):
+
+| | Before | After |
+|---|---|---|
+| Monitor | ![VisualVM Monitor, before](docs/screenshots/visualvm-monitor-baseline.png) | ![VisualVM Monitor, after](docs/screenshots/visualvm-monitor-optimized.png) |
+| Memory | ![VisualVM memory, before](docs/screenshots/visualvm-sampler-memory-baseline.png) | ![VisualVM memory, after](docs/screenshots/visualvm-sampler-memory-optimized.png) |
+
+Before: the heap reaches 1,000 MB (the limit), with about 1.03 GB of live objects and 557,000 `Comment` objects. After: the heap stays at 500 MB, with about 232 MB of live objects and 100,500 `Comment` objects. These images illustrate the numbers; they are one run each on a slow laptop.
+
+The CPU and thread charts, the pool-size tests and the full tables are in [the optimization report](docs/optimization-report.md). The profiling was done with Java Flight Recorder (started with `jcmd`), so its charts are SVG files. The VisualVM Threads and CPU-sampler screenshots are not included: the brief accepts Java Flight Recorder instead, and its charts and the thread dumps show the CPU and the threads (see section 4.1 of the optimization report).
 
 To repeat the tests, see [docs/profiling-workflow.md](docs/profiling-workflow.md). In short:
 

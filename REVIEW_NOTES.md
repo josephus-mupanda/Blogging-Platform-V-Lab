@@ -32,7 +32,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 | ✅ Bottlenecks in post retrieval, comments, analytics | `docs/baseline-report.md`, section 5 | Show the table of section 3: trending 134 s, search 1.1 s, comments of post 1 245 ms. |
 | ✅ Baseline CPU, memory, latency, threads | `docs/baseline-report.md`, sections 3 and 4 | Heap chart `perf/results/baseline-1/memory.svg`: the line hits 1,024 MB. |
 | ✅ Report with findings and screenshots | `docs/baseline-report.md`, `docs/screenshots/jmeter-dashboard-baseline.png` | |
-| ⚠️ VisualVM screenshots | not taken: it is a desktop program. JFR (allowed by the brief) was used instead; a checklist is in section 8 of the baseline report | Say it before the coach asks. If you have time, take the 3 screenshots. |
+| ⚠️ VisualVM screenshots | 4 kept: Monitor and Memory, before and after (`docs/screenshots/visualvm-*.png`). Threads and CPU sampler are **not included**: the first attempts did not show the useful part, and JFR (allowed by the brief) covers CPU and threads | Show the Monitor pair (heap at 1,000 MB against flat at 500 MB). Say it before the coach asks. |
 
 ### Epic 2: Asynchronous programming
 
@@ -140,7 +140,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 3. **The dashboard gain is mostly its cache.** The parallel counts only help at low load.
 4. **Stale data:** trending up to 60 s, feeds up to 60 s, dashboard up to 10 s.
 5. **In memory only:** the caches and the view counter are lost on restart and are not shared between servers.
-6. **No VisualVM screenshots.** JFR charts and the JMeter reports are the evidence.
+6. **Only 4 VisualVM screenshots** (Monitor and Memory). They are one run each on a slow laptop and they illustrate the numbers. The 232 MB of live objects after the optimization is a snapshot at one moment; the "93 to 160 MB" of the report is the heap after GC over the whole run: do not mix them. CPU and threads: JFR charts and the thread dump (4 `analytics-` threads).
 7. **The write test is noisy**, so nothing is claimed about it.
 
 ## A8. Code map and small changes

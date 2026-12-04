@@ -168,15 +168,18 @@ Ordered by the damage each problem causes. Each item names the user story it cov
 
 Not changed on purpose: the JWT check (it is a security feature, and only 7 % of the CPU samples), and the keyword search itself (a full-text index would be the next step for a large blog, but it needs a database extension).
 
-## 8. Screenshots of VisualVM (to add)
+## 8. VisualVM screenshots
 
-The charts above come from Java Flight Recorder. VisualVM shows the same information live. It is a desktop program, so its screenshots have to be taken by hand. While the test runs (see [profiling-workflow.md](profiling-workflow.md), section 4), please save these four images in `docs/screenshots/` (the exact steps, for an application that is already optimized, are in [profiling-workflow.md](profiling-workflow.md), section 4.1):
+Taken with [perf/visualvm-demo.ps1](../perf/visualvm-demo.ps1) (one run, VisualVM attached to the application, see [profiling-workflow.md](profiling-workflow.md), section 4.1). They **illustrate** the findings above; the numbers come from JMeter and Java Flight Recorder. The test machine is slow and shared, so a screenshot can be taken a few seconds after the moment announced.
 
-| File | What to capture |
-|---|---|
-| `visualvm-monitor-baseline.png` | **Monitor** tab during the trending test: CPU, heap at the limit, threads |
-| `visualvm-sampler-cpu-baseline.png` | **Sampler > CPU** during the trending test: `AnalyticsService.trending` and the Mongo converter at the top |
-| `visualvm-sampler-memory-baseline.png` | **Sampler > Memory** during the trending test: the `Comment` objects |
-| `visualvm-threads-baseline.png` | **Threads** tab during the dashboard test: the `http-nio-8080-exec-*` threads |
+**Monitor tab, the whole run.** The heap size grows from 500 MB to **1,000 MB, the limit (`-Xmx1g`)** when the trending test starts, and the used heap stays at the ceiling. The CPU line jumps up to 100 % and the garbage collector (GC) activity appears at the end. This is the memory exhaustion of section 5.1.
+
+![VisualVM Monitor, baseline](screenshots/visualvm-monitor-baseline.png)
+
+**Sampler > Memory, during the trending test.** About **1.03 GB** of live objects (`byte[]` alone: 412 MB, 40 %). One entity class (its name is cut in the screenshot) has **557,372 objects**, and the list shows 554,413 `ObjectId`, 557,392 `Instant` and 554,397 `Date`: that is the id and the `createdAt` of a `Comment`. The trending list loads the 50,000 comments again for every request, and several requests are in the heap at the same time.
+
+![VisualVM Sampler Memory, baseline](screenshots/visualvm-sampler-memory-baseline.png)
+
+**Not included, and why that is acceptable.** The Threads tab and the Sampler > CPU screenshots are not in this report: the first attempts did not show the useful part (the CPU sampler showed only totals per thread, and the Threads tab was not the one announced), so they were left out instead of being shown as evidence. The brief asks for "VisualVM, JProfiler **or** Java Flight Recorder", and the CPU and the threads are documented with Java Flight Recorder: the charts `cpu.svg` and `threads.svg` (section 4), the thread dump `thread-dump.txt` and the "busiest methods" tables (sections 4 and 5). They can be added later with the steps of the workflow, section 4.1.
 
 To see the baseline again, check out the tag: `git checkout lab5-baseline`.

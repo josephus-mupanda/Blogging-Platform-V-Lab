@@ -163,6 +163,32 @@ How to read it:
 
 Compare with the baseline charts: [CPU](../perf/results/baseline-1/cpu.svg), [heap](../perf/results/baseline-1/memory.svg), [threads](../perf/results/baseline-1/threads.svg). The heap chart is the clearest: in the baseline the heap rises to 1,024 MB during the trending test, and now it stays flat.
 
+### 4.1 VisualVM, before and after
+
+One run per version with [perf/visualvm-demo.ps1](../perf/visualvm-demo.ps1) and VisualVM attached. These images **illustrate** sections 3 and 4; the numbers come from JMeter and Java Flight Recorder. The test machine is slow and shared, so a screenshot can be taken a few seconds after the moment announced.
+
+| | Before (baseline) | After (optimized) |
+|---|---|---|
+| **Monitor**, the whole run | ![Monitor, before](screenshots/visualvm-monitor-baseline.png) | ![Monitor, after](screenshots/visualvm-monitor-optimized.png) |
+| **Sampler > Memory**, during the trending test | ![Memory, before](screenshots/visualvm-sampler-memory-baseline.png) | ![Memory, after](screenshots/visualvm-sampler-memory-optimized.png) |
+
+| What the images show | Before | After |
+|---|---|---|
+| Heap size | grows from 500 MB to **1,000 MB** (the limit) | **stays at 500 MB**, it never has to grow |
+| Used heap | stays at the ceiling | saw-tooth, with peaks near 400 MB just before each collection |
+| Garbage collector (GC) activity | visible at the end | not visible |
+| Live objects (heap histogram) | about **1.03 GB** (`byte[]`: 412,028,872 B, 40.1 %) | about **232 MB** (`byte[]`: 68,971,504 B, 29.7 %), **4.4 times less** |
+| `Comment` objects (the class name is cut in the screenshots) | **557,372** objects, 26.8 MB | **100,500** objects, 4.8 MB, **5.5 times fewer** |
+
+The class is identified by its counts: in the baseline, 554,413 `ObjectId`, 557,392 `Instant` and 554,397 `Date` appear next to it, which are the id and the `createdAt` of a `Comment`. After the optimization the list no longer shows `Instant` or `Date` near the top, which fits the projection (`findAllPostIds` reads only the `postId`).
+
+**How to read these images, honestly:**
+
+- **One run each**, with VisualVM attached, on a slow shared laptop: they show the shape of the problem, they are not a measurement.
+- **The 232 MB is not the "93 to 160 MB" of the table above.** The histogram is a snapshot of the live objects at one moment, taken during the background refresh of the trending list. The 93 to 160 MB is the heap after the garbage collections recorded by Java Flight Recorder during the whole run. They are different measures. Both are far below the 1,024 MB of the baseline.
+- **The "used heap" peaks near 400 MB in the optimized Monitor are not live data**: it is memory waiting to be collected. Before the trending test, the two versions look alike (saw-tooth below about 400 MB); the difference appears with the trending test, as in the tables above.
+- **Not included:** the Threads tab and the Sampler > CPU screenshots. The first attempts did not show the useful part (the CPU sampler showed only totals per thread, and the Threads tab did not show the pool threads), so they were left out instead of being shown as evidence. The CPU and the threads are documented with Java Flight Recorder: `cpu.svg` and `threads.svg` above, the thread dump (4 `analytics-` threads in [thread-dump.txt](../perf/results/optimized-1/thread-dump.txt)) and the "busiest methods" tables. The brief asks for "VisualVM, JProfiler **or** Java Flight Recorder".
+
 ## 5. Thread pool tuning (user story 3.2)
 
 **Question:** how many threads should the pool have? Too few and the five counts of a dashboard request wait for each other. Too many and they fight for the same database connections (the Hikari pool has 10) and the same 4 CPU threads.
@@ -201,10 +227,10 @@ With few users, the parallel counts cut the latency of a request almost in half.
 
 | Story | Criterion | Evidence |
 |---|---|---|
-| 1.1 | Profiling with VisualVM, JProfiler or JFR | JFR with `jcmd` in every run; VisualVM screenshots to add (section 8) |
+| 1.1 | Profiling with VisualVM, JProfiler or JFR | JFR with `jcmd` in every run; VisualVM Monitor and Memory screenshots, before and after (section 4.1) |
 | 1.1 | Bottlenecks in post retrieval, comments, analytics | [baseline-report.md](baseline-report.md), section 5 |
 | 1.1 | Baseline CPU, memory, latency | [baseline-report.md](baseline-report.md), sections 3 and 4 |
-| 1.2 | Latency, thread usage, memory footprint; findings and screenshots | the baseline report; JMeter dashboard screenshot |
+| 1.2 | Latency, thread usage, memory footprint; findings and screenshots | the baseline report; JMeter dashboard and VisualVM screenshots (section 4.1); thread usage by JFR and thread dumps |
 | 2.1 | Long operations refactored with `CompletableFuture` or `@Async` | dashboard (`CompletableFuture`), trending (`@Async`), section 2.1 |
 | 2.1 | Thread pools configured | `AsyncConfig`, `app.async.*`, section 5 |
 | 2.1 | Responsive during simultaneous requests | 20 users on every endpoint, 0 errors after the optimization |
@@ -241,10 +267,4 @@ python perf\analyze.py compare perf\results\baseline perf\results\optimized perf
 
 See [profiling-workflow.md](profiling-workflow.md) for every step. The Postman collection of Lab 4 still works (the endpoints are the same; the trending list has a new `views` field) and has a new folder, `9b. Lab 5: performance`.
 
-**VisualVM screenshots to add** (a desktop program, so they have to be taken by hand, see the workflow, section 4). Please save them in `docs/screenshots/`:
-
-| File | What to capture |
-|---|---|
-| `visualvm-monitor-optimized.png` | **Monitor** tab during the trending test: CPU, a flat heap, threads |
-| `visualvm-sampler-cpu-optimized.png` | **Sampler > CPU** during the dashboard test |
-| `visualvm-threads-optimized.png` | **Threads** tab: the `analytics-1` … `analytics-4` threads |
+**VisualVM screenshots:** the Monitor and Memory images, before and after, are in section 4.1 (and section 8 of the baseline report). The Threads tab and the Sampler > CPU screenshots are **not included**, see the last point of section 4.1: Java Flight Recorder and the thread dumps cover them.

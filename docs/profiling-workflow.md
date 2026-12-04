@@ -93,6 +93,8 @@ The first run of each version is only for the screenshots. The numbers in the re
 
 Save the images as `docs/screenshots/visualvm-<monitor|sampler-cpu|sampler-memory|threads>-<baseline|optimized>.png`, then remove the extra folder: `git worktree remove ..\bp-baseline`.
 
+The reports use only the **Monitor** and the **Sampler > Memory** images. The Threads tab and the CPU sampler are optional (Java Flight Recorder and the thread dumps show the same). If you take the Threads tab, scroll down in the list: the pool threads `analytics-1` to `analytics-4` come after the system threads. On a slow machine a screenshot can arrive late: check that it shows the tab you wanted.
+
 ## 5. How to read the results
 
 - **Average** hides the slow requests. Look at the **95th percentile** (95 requests of 100 were faster than this) and the **maximum**.
