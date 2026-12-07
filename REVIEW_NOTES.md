@@ -57,7 +57,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 
 | Requirement | Where | How to show |
 |---|---|---|
-| ✅ Efficient algorithm | `AnalyticsService.topK`: min-heap of size 50, O(n log k) instead of sorting O(n log n); `TopKTest` compares it with a full sort | |
+| ✅ Efficient algorithm | `AnalyticsService.topK`: min-heap of size 50, O(n log k) instead of sorting O(n log n) | |
 | ✅ Cache or index | `config/CacheConfig` (5 Caffeine caches), `entity/Comment` (`@CompoundIndex` on `postId, createdAt`) | MongoDB `explain`: 5,000 documents examined before, 10 after (section 2.3 of the report). |
 | ✅ Lower latency shown | section 3 of the optimization report | |
 | ✅ Before and after in charts and tables, final report | `docs/charts/`, `docs/optimization-report.md` | |
@@ -79,7 +79,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 | Profiling report | ✅ two reports |
 | Concurrency implementation | ✅ `ViewCounter`, `AtomicReference`, the pool |
 | Algorithmic enhancements | ✅ heap, HashMap, projection, `findAllById`, index, caches |
-| Test suite | ✅ JMeter plan + Postman folder 9b + 2 unit tests |
+| Test suite | ✅ JMeter plan + Postman folder 9b + the concurrent unit test `ViewCounterTest` |
 | Documentation | ✅ README section 11, `docs/` |
 
 ## A4. The concepts in simple words
@@ -154,7 +154,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 | 5 | `service/PostService` | `@Cacheable` on the list, `@CacheEvict` on create, update, delete |
 | 6 | `entity/Comment` | `@CompoundIndex` |
 | 7 | `repository/CommentRepository` | `findAllPostIds`, the projection |
-| 8 | `src/test/.../ViewCounterTest`, `TopKTest` | the concurrent test and the heap test |
+| 8 | `src/test/.../ViewCounterTest` | the concurrent test (50 threads, 100,000 reads) |
 
 **Small changes the coach may ask for:**
 - *Pool size*: `app.async.core-size`, `max-size`, `queue-capacity` in `application.properties`.

@@ -274,7 +274,7 @@ The dev secret and the dev admin password are in this public repository: use the
 | Postman tests | `docs/postman_collection.json` |
 | Lab 5: `CompletableFuture`, `@Async`, `@Scheduled`, thread pool | `config/AsyncConfig`, `service/AnalyticsService` |
 | Lab 5: thread-safe collections | `service/ViewCounter` (`ConcurrentHashMap`, `LongAdder`), `AnalyticsService` (`AtomicReference`), `ViewCounterTest` |
-| Lab 5: DSA (heap, hashing, caching) and indexing | `AnalyticsService.topK`, `config/CacheConfig`, `entity/Comment` (`@CompoundIndex`), `TopKTest` |
+| Lab 5: DSA (heap, hashing, caching) and indexing | `AnalyticsService.topK`, `config/CacheConfig`, `entity/Comment` (`@CompoundIndex`) |
 | Lab 5: profiling and reports | `perf/`, `docs/baseline-report.md`, `docs/optimization-report.md` |
 
 ## 10. Known limits

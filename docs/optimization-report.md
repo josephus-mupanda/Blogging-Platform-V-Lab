@@ -90,7 +90,7 @@ Run the unit tests with `.\mvnw.cmd test`.
 
 | Change | Where | Before | After | Cost |
 |---|---|---|---|---|
-| **Top-k with a min-heap** | `AnalyticsService.topK` ([TopKTest](../src/test/java/com/example/Blogging_Platform_V/service/TopKTest.java) checks it gives the same result as a full sort) | sort all 5,000 posts: O(n log n) | keep the best 50 in a heap: O(n log k) | none |
+| **Top-k with a min-heap** | `AnalyticsService.topK` | sort all 5,000 posts: O(n log n) | keep the best 50 in a heap: O(n log k) | none |
 | **Counting with a `HashMap`** | `calculateTrending` | the same | the same: one pass, O(n) | none |
 | **Projection** | `CommentRepository.findAllPostIds` (`fields = "{ 'postId': 1 }"`) | 50,000 full comments | 50,000 objects with only the `postId` | none |
 | **One query instead of N** | `posts.findAllById(ids)` | 1 query per trending post | 1 query for all | none |
