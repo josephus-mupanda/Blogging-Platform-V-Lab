@@ -32,7 +32,9 @@ class ViewCounterTest {
         for (long post : POSTS) {
             total += counter.get(post);
         }
-        assertThat(total).isEqualTo((long) THREADS * READS_PER_THREAD);
+        long expected = (long) THREADS * READS_PER_THREAD;
+        System.out.println("ViewCounter counted " + total + " of " + expected + " reads (lost " + (expected - total) + ")");
+        assertThat(total).isEqualTo(expected);
     }
 
     @Test

@@ -90,7 +90,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 
 **The thread pool.** `core-size` threads always exist (4). When they are all busy, new tasks wait in the queue (100). Only when the queue is full are threads added, up to `max-size` (8). If everything is full, `CallerRunsPolicy` makes the caller run the task: the request is slower, but nothing is lost.
 
-**Why `ConcurrentHashMap` and `LongAdder`?** `count = count + 1` on a normal `HashMap` is three steps (read, add, write). Two threads can read the same value and one increment is lost; the test shows about a third of the reads lost. `LongAdder.increment()` is safe without a lock, and `ConcurrentHashMap.computeIfAbsent` creates each counter only once.
+**Why `ConcurrentHashMap` and `LongAdder`?** `count = count + 1` on a normal `HashMap` is three steps (read, add, write). Two threads can read the same value and one increment is lost; the test prints both results side by side, for example `ViewCounter counted 100000 of 100000 reads (lost 0)` and `HashMap counted 87240 of 100000 reads (lost 12760)` (the HashMap loss changes every run). `LongAdder.increment()` is safe without a lock, and `ConcurrentHashMap.computeIfAbsent` creates each counter only once.
 
 **Why `AtomicReference` with an immutable list?** The background thread builds a complete new list, then replaces the reference in one step. A reader sees the old list or the new one, never half of one, and nobody needs a lock.
 
