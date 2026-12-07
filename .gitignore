@@ -49,3 +49,6 @@ logs/
 /jmeter.log
 /perf-*.out
 /jmeter.log
+
+# Output of the JMeter plugin of IntelliJ (big result files)
+/.jmeter-runs/
