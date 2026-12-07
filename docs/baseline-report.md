@@ -1,185 +1,160 @@
-# Baseline performance report (Lab 5, before any optimization)
+# Baseline report: before the optimization (Lab 5)
 
-This report answers Epic 1: **where are the bottlenecks of the secured backend, and what are the baseline numbers?** Nothing in the code was optimized for these measurements. The code is the git tag `lab5-baseline`.
+**The question:** where is the application slow, and how slow? Nothing is optimized yet. This code is the git tag `lab5-baseline`.
 
-## 1. Summary
+## 1. In short
 
-| # | Finding | Evidence |
+| # | Problem | How bad |
 |---|---|---|
-| 1 | **Trending posts runs the JVM out of memory.** With 20 users the endpoint answers in 134 s on average and 13 of 46 requests fail with HTTP 500 (`OutOfMemoryError`). | heap at the 1 GB limit, 244 – 321 s of garbage-collection pauses in one run |
-| 2 | **Keyword search is the slowest normal endpoint**: 1.1 s on average, 16 requests per second. | PostgreSQL reads all 5,000 posts for every search |
-| 3 | **Comments of a busy post are 6 times slower** than comments of a normal post (245 ms against 39 ms). | MongoDB reads 5,000 comments to return 10, and sorts them in memory |
-| 4 | **The dashboard runs five queries one after the other**: 350 ms on average, 53 requests per second. | 3 PostgreSQL and 2 MongoDB queries in a row, each one waits for the one before |
-| 5 | **The feed (a page of posts) has a long tail**: 33 ms in the middle but 855 ms for the slowest 5 %. | every request runs 3 – 4 SQL queries for pages that other users just asked for |
-| 6 | Reading one post (already cached in Lab 3) is healthy: 12 ms, 1,568 requests per second. | shows what an endpoint without a bottleneck looks like |
+| 1 | **Trending posts** | 134 s per request, and **13 of 46 requests crash**: the memory is full |
+| 2 | **Keyword search** | 1.1 s per request: the database reads all 5,000 posts every time |
+| 3 | **Comments of a busy post** | 245 ms, 6 times slower than a normal post: MongoDB sorts 5,000 comments to show 10 |
+| 4 | **Dashboard** | 350 ms: five counts done one after the other |
+| 5 | **Feed** (a page of posts) | usually 33 ms, but the slowest 5 % wait 855 ms |
+| ✅ | Reading one post | 12 ms: already fast (it has a cache since Lab 3) |
 
-All endpoints return correct data. The write test added 500 comments in each run and **500 of 500 were stored** (no data lost), see section 6.
+No data was lost: 500 comments were written at the same time, and 500 were saved.
 
-## 2. How it was measured
+## 2. How we tested
 
-- **Machine:** one Windows laptop, Intel Core i7-7500U (2 cores, 4 threads), 8 GB RAM. JMeter, the application, PostgreSQL 18 and MongoDB 9 **all run on it**, so they compete for the CPU (section 4). Java 21, Spring Boot 3.5, heap `-Xms512m -Xmx1g`.
-- **Data** (the same for every run): 5,000 posts, 50 authors, 20 tags, 50,000 comments (post 1 has 5,000 of them), 10,000 reviews. See [db/seed-postgres.sql](../db/seed-postgres.sql) and [db/seed-mongo.js](../db/seed-mongo.js).
-- **Load:** [JMeter plan](../perf/blogging-platform-perf.jmx). One endpoint at a time, **20 users at the same time for 30 seconds**, no waiting between requests, every request sent with the same ADMIN token. The write test sends 20 × 25 comments.
-- **Profiling:** Java Flight Recorder started with `jcmd <pid> JFR.start name=run settings=profile` for CPU, heap, threads, GC and the busiest methods. `jcmd` also gave `GC.heap_info` and `Thread.print` at the end. Query plans: `EXPLAIN ANALYZE` (PostgreSQL) and `explain("executionStats")` (MongoDB).
-- **Repeated:** two full runs. The tables show the **mean of the two**.
-- Debug logging was switched off, so the measurement is not about logging. The workflow is in [profiling-workflow.md](profiling-workflow.md).
+- **Machine:** one laptop (4 CPU threads, 8 GB RAM). The application, JMeter, PostgreSQL and MongoDB all run on it.
+- **Data:** 5,000 posts and 50,000 comments. Post 1 is a "busy" post with 5,000 comments. Files: [seed-postgres.sql](../db/seed-postgres.sql), [seed-mongo.js](../db/seed-mongo.js).
+- **Load:** [JMeter plan](../perf/blogging-platform-perf.jmx). **20 users at the same time, 30 seconds per endpoint.**
+- **Inside the Java application:** Java Flight Recorder (started with `jcmd`) for CPU, memory and threads. VisualVM for pictures.
+- Everything ran **twice**. The tables show the average of the two runs.
 
-## 3. Baseline results (JMeter, 20 users)
+The steps are in [profiling-workflow.md](profiling-workflow.md).
 
-| Request | Samples | Errors | Average | Median | 95th pct | 99th pct | Max | Requests / s |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 01 Feed (page of posts) | 6,687 | 0 | 163 ms | 33 ms | 855 ms | 1,766 ms | 6,018 ms | 111 |
-| 02 Search (keyword) | 1,005 | 0 | 1,113 ms | 1,053 ms | 1,851 ms | 2,302 ms | 2,945 ms | 16 |
-| 03 Post detail (cached) | 94,022 | 0 | 12 ms | 2 ms | 46 ms | 169 ms | 2,217 ms | 1,568 |
-| 04 Comments, post 1 (5,000 comments) | 4,566 | 0 | 245 ms | 228 ms | 400 ms | 511 ms | 796 ms | 76 |
-| 05 Comments, other posts (about 9 each) | 28,412 | 0 | 39 ms | 34 ms | 79 ms | 129 ms | 314 ms | 473 |
-| 06 Dashboard (analytics) | 3,193 | 0 | 350 ms | 355 ms | 509 ms | 680 ms | 931 ms | 53 |
-| 07 Add comment (write) | 1,000 | 0 | 97 ms | 80 ms | 222 ms | 316 ms | 1,999 ms | 80 |
-| 08 Trending posts (analytics) | 46 | **13** | **133,897 ms** | 179,681 ms | 183,273 ms | 184,094 ms | 211,069 ms | 0.1 – 0.2 |
+## 3. Speed (JMeter, 20 users)
 
-The two runs agree within about 30 % for every read endpoint. The write test is noisier (175 ms in one run, 19 ms in the other), so no conclusion is drawn from it.
+"95 %" means: 95 requests out of 100 were faster than this.
 
-![Average and 95th percentile response time](charts/baseline-latency.svg)
+| Request | Average | 95 % | Requests per second | Errors |
+|---|---:|---:|---:|---:|
+| 01 Feed | 163 ms | 855 ms | 111 | 0 |
+| 02 Search | **1,113 ms** | 1,851 ms | 16 | 0 |
+| 03 Post detail | 12 ms | 46 ms | 1,568 | 0 |
+| 04 Comments, busy post | **245 ms** | 400 ms | 76 | 0 |
+| 05 Comments, normal posts | 39 ms | 79 ms | 473 | 0 |
+| 06 Dashboard | **350 ms** | 509 ms | 53 | 0 |
+| 07 Add comment | 97 ms | 222 ms | 80 | 0 |
+| 08 Trending | **133,897 ms** | 183,273 ms | 0.1 – 0.2 | **13** |
 
-![Throughput](charts/baseline-throughput.svg)
+![Average and 95 % response time](charts/baseline-latency.svg)
 
-JMeter's own report of run 1 (JMeter writes it as an HTML page, `perf/results/<run>/dashboard/index.html`):
+![Requests per second](charts/baseline-throughput.svg)
+
+JMeter's own HTML report (run 1):
 
 ![JMeter dashboard, baseline](screenshots/jmeter-dashboard-baseline.png)
 
 ## 4. CPU, memory and threads (Java Flight Recorder)
 
-**Whole run** (6 to 7 minutes each, the two runs side by side):
+The **garbage collector (GC)** is Java's cleaner: it frees memory that is no longer used. While it cleans, the application is paused.
 
-| Metric | Run 1 | Run 2 |
+| What | Run 1 | Run 2 |
 |---|---:|---:|
-| CPU used by the JVM, average / peak | 32 % / 100 % | 35 % / 100 % |
-| Heap after garbage collection, smallest / largest | 59 MB / 1,024 MB | 59 MB / 1,024 MB |
-| Garbage collections / total pause / longest pause | 381 / 244 s / 6.0 s | 469 / 321 s / 4.8 s |
-| Live threads, smallest / largest | 31 / 45 | 31 / 44 |
-
-**During each test** (run 1 / run 2): CPU of the JVM, and the largest heap after a collection.
-
-| Test | JVM CPU | Largest heap | What the numbers say |
-|---|---:|---:|---|
-| 01 Feed | 56 % / 52 % | 189 / 185 MB | work in Java: JSON, SQL mapping |
-| 02 Search | 13 % / 15 % | 77 MB | **the JVM waits**, the time is in PostgreSQL |
-| 03 Post detail | 39 % / 43 % | 105 / 114 MB | pure HTTP, JSON and JWT work |
-| 04 Comments, post 1 | 29 % / 29 % | 110 / 117 MB | the JVM waits for MongoDB |
-| 05 Comments, other posts | 33 % / 32 % | 77 / 90 MB | healthy |
-| 06 Dashboard | 20 % / 19 % | 94 / 78 MB | the JVM waits for the databases |
-| 07 Add comment | 7 % / 6 % | small | almost idle |
-| 08 Trending | 59 % / 62 % | **1,024 MB** (limit) | most of the CPU is the garbage collector |
+| CPU of the application, average / top | 32 % / 100 % | 35 % / 100 % |
+| Biggest memory in use (heap after cleaning) | **1,024 MB = the limit** | **1,024 MB = the limit** |
+| Time the application was paused by the GC | **244 s** | **321 s** |
+| Threads, start → most | 31 → 45 | 31 → 44 |
 
 ![CPU](charts/baseline-cpu.svg)
 
-![Heap](charts/baseline-memory.svg)
+![Memory (heap)](charts/baseline-memory.svg)
 
 ![Threads](charts/baseline-threads.svg)
 
-**Important to read the charts:** the "whole machine" line is at 100 % during every test, because JMeter, PostgreSQL and MongoDB use the same four threads as the application. So every test is partly limited by the machine. This affects baseline and optimized runs in the same way, so the comparison stays fair, but the absolute numbers are lower than on a server. With a closed test like this one (20 users, no waiting), **average time ≈ 20 ÷ requests per second**, so throughput and response time tell the same story.
+What this tells us:
 
-**Threads:** the application has 31 threads after startup. Under load Tomcat adds request threads (`http-nio-8080-exec-*`) until there are 44 – 45 in total; the thread dump after the run still shows 14 of them. All the work of a request runs on the request thread. The application has **no thread pool of its own**, and nothing runs in the background.
+- **Memory is full during the trending test.** The line hits 1,024 MB and stays there.
+- **The laptop is at 100 % in every test**, because everything runs on it. This is the same before and after, so the comparison is fair.
+- **No thread pool, nothing in the background.** Every request does all its work on its own web thread (`http-nio-8080-exec-*`).
+- **The busiest code:** the trending method uses 14 % of all CPU samples, for only 46 requests. That is the most expensive code per request.
 
-**Busiest application methods** (the first `com.example` method on the stack of each CPU sample, mean of 2 runs):
+## 5. Why each one is slow
 
-| Method | Share of the samples | Remark |
-|---|---:|---|
-| `JwtAuthenticationFilter.doFilterInternal` | 26 % | includes the framework work under the filter: HTTP, JSON, security. It is high because 94,022 cheap `GET /api/posts/{id}` requests ran. Not a bottleneck by itself. |
-| `AnalyticsService.trending` | 14 % | for 46 requests in total: the worst cost per request of the whole application |
-| `JwtService.parse` | 7 % | checking the token signature on every request |
-| `DiscussionService.comments` | 6 % | the comment pages |
-| `PostService.list` | 5.5 % | the feed and the search |
+### 5.1 Trending posts (the worst)
 
-## 5. Bottleneck analysis
+For **every** request, the application:
 
-### 5.1 Trending posts (analytics): critical
+1. loads **all 50,000 comments** from MongoDB,
+2. counts them per post,
+3. sorts **all** 5,000 posts,
+4. loads the top 10 posts one by one (10 queries).
 
-`GET /api/analytics/trending` was written the straightforward way. Each request:
+With 20 users, 20 copies of the 50,000 comments are in memory at once. Memory fills up, Java spends minutes cleaning, and 13 requests crash with `OutOfMemoryError`.
 
-1. reads **every comment** from MongoDB (50,000 objects with all their fields),
-2. counts them per post in a `HashMap`,
-3. sorts **all** the posts (5,000) by their count,
-4. loads the first 10 posts **one by one** (10 queries).
+*Like a teacher who counts every vote in the school again each time a child asks "who is winning?".*
 
-With one user it takes 2 – 3.5 seconds. With 20 users, 20 copies of the 50,000 comments are in memory at the same moment, the heap is full (1,024 MB), the garbage collector runs 381 – 469 times and pauses the application for 244 – 321 seconds in total, and 13 requests fail with `OutOfMemoryError`. While it runs, the whole application is slow, not only this endpoint.
+**Fix:** count once a minute in the background, keep the answer, and give it to everyone.
 
-**Cause:** an expensive calculation repeated on the request thread for every request, although the result changes slowly. **Optimization focus:** calculate it in the background (`@Async`), read only the `postId` field, replace the full sort with a heap, and answer requests from the last result.
+### 5.2 Keyword search
 
-### 5.2 Keyword search (post retrieval)
-
-`GET /api/posts?keyword=...` runs `LOWER(title) LIKE '%word%' OR LOWER(body) LIKE '%word%'`. PostgreSQL cannot use an index for a word that can be anywhere in the text, so it reads every post:
+The search is `LIKE '%word%'`. The word can be anywhere in the text, so PostgreSQL must read **every** post:
 
 ```
-Sort  (top-N heapsort)
-  ->  Seq Scan on posts   (actual rows=100)   Rows Removed by Filter: 4900
-Execution Time: 65.7 ms          (one user, an idle machine)
+Seq Scan on posts   (actual rows=100)   Rows Removed by Filter: 4900
 ```
 
-Under 20 users this becomes 1.1 s, and the JVM is only 13 – 15 % busy: the application is waiting for the database. The same word is searched again and again by different users. **Optimization focus:** cache the result of a search.
+The application is only 13 – 15 % busy: it is waiting for the database. And users search the same words again and again.
 
-### 5.3 Comment loading, busy post (comment loading)
+**Fix:** remember the answer (a cache).
 
-The comments of a post are read with a filter on `postId` and a sort on `createdAt`. The only index is on `postId`, so MongoDB finds the 5,000 comments of the post and then **sorts them in memory** to return 10:
+### 5.3 Comments of a busy post
+
+MongoDB has an index on `postId` only. To show 10 comments in date order, it reads the 5,000 comments of the post and sorts them in memory:
 
 ```
-hot post 1 :  SORT <- FETCH <- IXSCAN(postId)   docsExamined=5000  keysExamined=5000  returned=10  35 ms
-normal post:  SORT <- FETCH <- IXSCAN(postId)   docsExamined=9     returned=9          6 ms
+busy post  :  SORT <- FETCH <- IXSCAN(postId)   docsExamined=5000   returned=10
+normal post:  SORT <- FETCH <- IXSCAN(postId)   docsExamined=9      returned=9
 ```
 
-The cost grows with the number of comments of the post: 39 ms for a normal post, 245 ms for the busy one, and the slowest 5 % take 400 ms. **Optimization focus:** an index on `(postId, createdAt)`, so the comments are already in order.
+**Fix:** an index on `(postId, createdAt)`, so the comments are already in date order, like the index at the back of a book.
 
-### 5.4 Dashboard (user and content analytics)
+### 5.4 Dashboard
 
-`GET /api/dashboard` counts users, posts, tags, comments and reviews. The five counts are independent, but they run one after the other, so the request waits for the sum of five round trips and keeps one Tomcat thread and one database connection during all of them. Each count is cheap alone (0.2 – 2.5 ms, measured separately), so the average of 350 ms is mostly **waiting for the shared CPU and for database connections** when 20 requests arrive together. The JVM is only 20 % busy. **Optimization focus:** start the five counts at the same time (`CompletableFuture`). Because the counts are cheap and this machine is already at 100 %, we expect a smaller gain here than for the other endpoints, and the report after the optimization will say what was measured.
+The dashboard counts users, posts, tags, comments and reviews. Each count is tiny (0.2 – 2.5 ms), but they run **one after the other**, and 20 users wait in line for the CPU and the database connections.
 
-### 5.5 Feed (post retrieval)
+**Fix:** run the five counts at the same time (`CompletableFuture`).
 
-`GET /api/posts` runs a page query, a count query, the author query and the tags query (4 statements). In the database each takes about 2 ms (`Index Scan Backward using idx_posts_created_at`, measured alone). Under load, the median is 33 ms but the slowest 5 % take 855 ms and the maximum is 6 s: requests queue for database connections and CPU, and the application (56 % JVM CPU) also spends time converting rows to objects and to JSON. The pages 0 to 100 are requested again and again. **Optimization focus:** cache the pages.
+### 5.5 Feed
 
-### 5.6 Not a bottleneck
+Each page runs 4 SQL queries, and users ask for the same pages again and again. Most requests are fast (33 ms), but some wait in line (855 ms).
 
-- `GET /api/posts/{id}` (cached since Lab 3): 12 ms, 1,568 requests per second. The cost per request is almost only HTTP, JSON and the JWT check.
-- Comments of a normal post: 39 ms, 473 requests per second.
-- Adding a comment: 1,000 of 1,000 saved. The time is noisy (19 – 175 ms), the JVM is almost idle.
+**Fix:** remember the pages (a cache).
 
-## 6. Data safety under concurrent writes
+## 6. No data lost
 
-20 threads added 25 comments each to the same post at the same time, in each run:
+20 users added 25 comments each to the same post at the same time:
 
 ```
 Comments of post 2: before 9, after 509, expected 509 -> OK, nothing lost
 ```
 
-MongoDB saves one document atomically, so no comment is lost or damaged. This check is part of every test run (`perf/results/<run>/data-check.txt`).
+## 7. The plan
 
-## 7. Optimization plan
-
-Ordered by the damage each problem causes. Each item names the user story it covers.
-
-| Priority | Problem | Planned change | Story |
+| Priority | Problem | Fix | User story |
 |---|---|---|---|
-| 1 | Trending: out of memory | calculate in the background with `@Async` and `@Scheduled`; read only `postId`; count with a `HashMap`; keep the best 50 with a heap (`PriorityQueue`); store the result in an `AtomicReference`; load the posts with one query | 2.1, 3.1, 4.1 |
-| 2 | Search is slow | cache results (Caffeine, bounded) and empty the cache when a post changes | 4.1 |
-| 3 | Comments of a busy post | compound index `(postId, createdAt)` | 4.1 |
-| 4 | Dashboard in sequence | five `CompletableFuture`s on a configured thread pool | 2.1 |
+| 1 | Trending: out of memory | compute in the background (`@Async`, `@Scheduled`); read only `postId`; keep the top 50 with a heap; one query for the posts | 2.1, 3.1, 4.1 |
+| 2 | Search is slow | cache (Caffeine, with a size limit) | 4.1 |
+| 3 | Comments of a busy post | index `(postId, createdAt)` | 4.1 |
+| 4 | Dashboard in a row | five `CompletableFuture`s on a thread pool | 2.1 |
 | 5 | Feed tail | cache the pages | 4.1 |
-| 6 | No thread pool, no shared counters | a configured `ThreadPoolTaskExecutor` (tested with several sizes) and a thread-safe `ConcurrentHashMap` + `LongAdder` for post views, tested with 50 threads | 3.1, 3.2 |
+| 6 | No thread pool, no safe counter | a configured thread pool, and a thread-safe view counter (`ConcurrentHashMap` + `LongAdder`) | 3.1, 3.2 |
 
-Not changed on purpose: the JWT check (it is a security feature, and only 7 % of the CPU samples), and the keyword search itself (a full-text index would be the next step for a large blog, but it needs a database extension).
+Not changed on purpose: the JWT check (it is security, and only 7 % of the CPU).
 
-## 8. VisualVM screenshots
+## 8. VisualVM pictures
 
-Taken with [perf/visualvm-demo.ps1](../perf/visualvm-demo.ps1) (one run, VisualVM attached to the application, see [profiling-workflow.md](profiling-workflow.md), section 4.1). They **illustrate** the findings above; the numbers come from JMeter and Java Flight Recorder. The test machine is slow and shared, so a screenshot can be taken a few seconds after the moment announced.
+These pictures **illustrate** the problem. The numbers come from JMeter and Java Flight Recorder.
 
-**Monitor tab, the whole run.** The heap size grows from 500 MB to **1,000 MB, the limit (`-Xmx1g`)** when the trending test starts, and the used heap stays at the ceiling. The CPU line jumps up to 100 % and the garbage collector (GC) activity appears at the end. This is the memory exhaustion of section 5.1.
+**Monitor:** during the trending test the memory grows to **1,000 MB, the limit**, and the CPU jumps to 100 %.
 
 ![VisualVM Monitor, baseline](screenshots/visualvm-monitor-baseline.png)
 
-**Sampler > Memory, during the trending test.** About **1.03 GB** of live objects (`byte[]` alone: 412 MB, 40 %). One entity class (its name is cut in the screenshot) has **557,372 objects**, and the list shows 554,413 `ObjectId`, 557,392 `Instant` and 554,397 `Date`: that is the id and the `createdAt` of a `Comment`. The trending list loads the 50,000 comments again for every request, and several requests are in the heap at the same time.
+**Sampler > Memory (during the trending test):** about **1.03 GB** of objects, and **557,372 comment objects**. (The class name is cut in the picture. The 554,413 `ObjectId` and 557,392 `Instant` next to it are the id and date of each comment.)
 
 ![VisualVM Sampler Memory, baseline](screenshots/visualvm-sampler-memory-baseline.png)
 
-**Not included, and why that is acceptable.** The Threads tab and the Sampler > CPU screenshots are not in this report: the first attempts did not show the useful part (the CPU sampler showed only totals per thread, and the Threads tab was not the one announced), so they were left out instead of being shown as evidence. The brief asks for "VisualVM, JProfiler **or** Java Flight Recorder", and the CPU and the threads are documented with Java Flight Recorder: the charts `cpu.svg` and `threads.svg` (section 4), the thread dump `thread-dump.txt` and the "busiest methods" tables (sections 4 and 5). They can be added later with the steps of the workflow, section 4.1.
-
-To see the baseline again, check out the tag: `git checkout lab5-baseline`.
+**Not included:** the VisualVM Threads and CPU-sampler pictures (our pictures did not show the useful part). Java Flight Recorder shows the CPU and the threads (section 4). The brief accepts "VisualVM, JProfiler **or** Java Flight Recorder".

@@ -1,6 +1,6 @@
 # Data layer (Lab 3)
 
-PostgreSQL with Spring Data JPA, MongoDB, pagination, transactions and caching. This part is unchanged since Lab 3. The security part of Lab 4 is described in the [README](../README.md).
+PostgreSQL with Spring Data JPA, MongoDB, pagination, transactions and caching. This part is unchanged since Lab 3. The security part of Lab 4 is described in [security.md](security.md).
 
 ## Code structure
 

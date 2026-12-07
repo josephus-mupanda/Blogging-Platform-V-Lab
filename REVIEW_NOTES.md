@@ -68,7 +68,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 |---|---|---|
 | ✅ Latency, throughput, memory captured; charts | JMeter (`stats.md`), JFR, SVG charts made by `perf/analyze.py` | |
 | ✅ Profiling workflow in the documentation | `docs/profiling-workflow.md` | |
-| ✅ Screenshots, results, methodology | `docs/optimization-report.md` (method in the top paragraph and section 8), README section 11 | |
+| ✅ Screenshots, results, methodology | `docs/optimization-report.md` (method at the top and section 8), the README | |
 | ⚠️ Improvements shown in Postman or a client | Postman folder `9b. Lab 5: performance` checks the answers and gives a time limit; the real measure under load is JMeter, because the Postman runner sends one request at a time | Run folder 9b; then show JMeter. |
 
 ### Deliverables
@@ -80,7 +80,7 @@ Paths are inside `src/main/java/com/example/Blogging_Platform_V/` unless they st
 | Concurrency implementation | ✅ `ViewCounter`, `AtomicReference`, the pool |
 | Algorithmic enhancements | ✅ heap, HashMap, projection, `findAllById`, index, caches |
 | Test suite | ✅ JMeter plan + Postman folder 9b + the concurrent unit test `ViewCounterTest` |
-| Documentation | ✅ README section 11, `docs/` |
+| Documentation | ✅ the README (Lab 5 only), `docs/` |
 
 ## A4. The concepts in simple words
 
@@ -221,9 +221,9 @@ In Part B, read sections 2, 4 and 6 twice. The paths are inside `src/main/java/c
 
 | Requirement | Where | How to show |
 |---|---|---|
-| ✅ CSRF disabled for the stateless API, with an explanation | `SecurityConfig.api` (`csrf(disable)`), comment above it, README section 6 | Postman: "JWT API: POST needs no CSRF token" gives 201. |
+| ✅ CSRF disabled for the stateless API, with an explanation | `SecurityConfig.api` (`csrf(disable)`), comment above it, `docs/security.md` section 6 | Postman: "JWT API: POST needs no CSRF token" gives 201. |
 | ✅ CSRF explained for sessions and forms, with a demo | `SecurityConfig.csrfDemo`, `controller/rest/CsrfDemoController` | Browser: <http://localhost:8080/csrf-demo/form>. First form works, second form (no token) gives 403. |
-| ✅ CORS vs CSRF documented in the README | README section 6 | Show the comparison table. |
+| ✅ CORS vs CSRF documented | `docs/security.md` section 6 (was the README in Lab 4) | Show the comparison table. |
 | ✅ Tested with Postman and a browser | Postman folder 9, the form in the browser | |
 
 ### Epic 4: OAuth2 and RBAC
@@ -259,7 +259,7 @@ In Part B, read sections 2, 4 and 6 twice. The paths are inside `src/main/java/c
 | `User` and `Role` | ⚠️ `User` is an entity. `Role` is an **enum** saved as text in `users.role` (section 7). |
 | OpenAPI with secured and public endpoints | ✅ `config/OpenApiConfig`, padlocks in Swagger, none on login and register |
 | GraphQL / Postman / frontend testing | ✅ Postman collection (128 checks), GraphiQL with the `Authorization` header |
-| README and docs | ✅ README with two pictures, `docs/` |
+| README and docs | ✅ `docs/security.md` with two pictures (the README is now about Lab 5) |
 
 ---
 
@@ -279,7 +279,7 @@ A password is never saved. `BCryptPasswordEncoder` makes a hash with a random **
 - Anyone can **read** the payload, but if someone **changes** it (for example the role), the signature no longer matches and the token is refused. So the server trusts the token **without** asking the database.
 - **Stateless**: the server stores no session. The client sends the token with every request.
 
-### 4.4 The request flow (show the picture in the README)
+### 4.4 The request flow (show the picture in `docs/security.md`)
 1. **CORS** check (browsers only).
 2. Spring chooses the **filter chain** by URL (three chains).
 3. **`JwtAuthenticationFilter`** (mine) reads the `Bearer` token, checks signature and expiry, checks the blacklist, then puts the username and roles in the security context for this request.
@@ -326,7 +326,7 @@ Needs `@EnableMethodSecurity`. `hasRole('ADMIN')` checks the authority `ROLE_ADM
 
 ## 5. Demo script (about 10 minutes)
 
-1. **Picture** (README): walk through the six layers, 1 minute.
+1. **Picture** (`docs/security.md`): walk through the six layers, 1 minute.
 2. **Register and login** (Postman folder 0, or Swagger): register an author, log in, paste the token on jwt.io, show `sub`, `roles`, `exp`. In psql show the BCrypt hash.
 3. **Roles** (folder 7): reader creates a tag: 403. Author creates a tag: 201. Author lists users: 403. Admin lists users: 200. Show `@PreAuthorize` in `PostController`.
 4. **Token attacks** (folder 8): no token 401, tampered 401, expired 401. Log out, reuse the token: 401 "revoked".
